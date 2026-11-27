@@ -1,0 +1,2752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elemental Tycoon 3D — Roblox Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #060913;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.75);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.65);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(129, 140, 248, 0.95);
+        }
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 14px rgba(250, 204, 21, 0.55); }
+            50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.95); }
+        }
+        .owner-glow {
+            animation: pulseGold 2.2s infinite;
+        }
+        .world-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            white-space: nowrap;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+            transition: opacity 0.12s ease;
+        }
+    </style>
+</head>
+<body class="text-white antialiased">
+
+    <!-- 3D Three.js Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Projected 3D Floating Labels Layer -->
+    <div id="labelsContainer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- START / ELEMENT SELECTION MODAL -->
+    <div id="elementModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-slate-900/95 border-2 border-indigo-500/40 rounded-3xl max-w-5xl w-full p-6 sm:p-8 shadow-2xl my-auto">
+            <div class="text-center mb-5">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs font-extrabold uppercase tracking-widest mb-2">
+                    <span>🧊</span> Full 3D Roblox-Style Elemental Tycoon
+                </div>
+                <h1 class="font-display text-3xl sm:text-5xl font-bold bg-gradient-to-r from-white via-indigo-200 to-amber-200 bg-clip-text text-transparent">
+                    Choose Your Element
+                </h1>
+                <p class="text-slate-400 text-xs sm:text-sm mt-1.5 max-w-2xl mx-auto">
+                    Pick from 12 elements. Each themes your <strong class="text-white">2-Floor 3D Tycoon</strong>, unlocks <strong class="text-white">4 distinct 3D powers</strong>, a floating <strong class="text-amber-300">Elemental Pet</strong>, and an <strong class="text-fuchsia-300">Elemental Body Transformation</strong>!
+                </p>
+            </div>
+
+            <div id="elementGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+                <div>💡 Right-click drag (or Q/E) to rotate 3D camera &bull; Scroll to zoom &bull; Customize your Roblox avatar anytime!</div>
+                <button id="closeElementModalBtn" onclick="closeElementModal()" class="hidden px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold transition">
+                    Resume Game
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROBLOX AVATAR CUSTOMIZER MODAL -->
+    <div id="avatarModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900/95 border-2 border-sky-500/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🧍</span>
+                    <h2 class="font-display text-2xl font-bold text-white">Roblox Avatar Customizer</h2>
+                </div>
+                <button onclick="toggleAvatarModal(false)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+                <!-- Skin Tone -->
+                <div>
+                    <div class="font-black uppercase tracking-wider text-slate-400 mb-1.5">Skin Tone</div>
+                    <div id="skinToneSwatches" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Shirt Color -->
+                <div>
+                    <div class="font-black uppercase tracking-wider text-slate-400 mb-1.5">Shirt / Torso Color</div>
+                    <div id="shirtSwatches" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Pants Color -->
+                <div>
+                    <div class="font-black uppercase tracking-wider text-slate-400 mb-1.5">Pants / Legs Color</div>
+                    <div id="pantsSwatches" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Face Expression -->
+                <div>
+                    <div class="font-black uppercase tracking-wider text-slate-400 mb-1.5">Roblox Face Decal</div>
+                    <div id="faceButtons" class="grid grid-cols-3 gap-2"></div>
+                </div>
+
+                <!-- Hat / Accessory -->
+                <div>
+                    <div class="font-black uppercase tracking-wider text-slate-400 mb-1.5">Hat & Head Accessory</div>
+                    <div id="hatButtons" class="grid grid-cols-3 gap-2"></div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-3 border-t border-slate-800 flex justify-end">
+                <button onclick="toggleAvatarModal(false)" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow-lg transition">
+                    Done Styling ✓
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOP-LEFT HUD: Cash, Rebirths, Health, Element & Avatar Buttons -->
+    <div class="fixed top-3 left-3 sm:top-4 sm:left-4 z-20 flex flex-col gap-2 pointer-events-none">
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="bg-slate-900/90 backdrop-blur-md border border-emerald-500/40 rounded-2xl px-4 py-2 shadow-xl flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 font-display text-lg font-bold">
+                    $
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-emerald-400/80 font-extrabold">Cash</div>
+                    <div id="cashDisplay" class="font-display text-xl sm:text-2xl font-bold text-white leading-none">$100</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/90 backdrop-blur-md border border-amber-500/40 rounded-2xl px-3.5 py-2 shadow-xl flex items-center gap-2">
+                <span class="text-lg">✨</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400/80 font-extrabold">Rebirths</div>
+                    <div id="rebirthDisplay" class="font-display text-lg sm:text-xl font-bold text-amber-200 leading-none">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Health Bar -->
+        <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-2 shadow-xl w-64 sm:w-72 pointer-events-auto">
+            <div class="flex justify-between items-center text-[11px] font-extrabold mb-1">
+                <span class="text-slate-300 flex items-center gap-1.5">
+                    <span id="hpDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                    <span id="hpLabel">HEALTH</span>
+                </span>
+                <span id="hpText" class="text-rose-400">100 / 100</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                <div id="hpBar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 rounded-full transition-all duration-150" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- Element, Pet, Transform & Avatar Status Card -->
+        <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-2xl px-3.5 py-2 shadow-lg w-64 sm:w-72 pointer-events-auto space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="hudElementIcon" class="text-xl">🔥</span>
+                    <div class="truncate">
+                        <div id="hudElementName" class="text-xs font-extrabold text-white truncate">Fire (Inferno)</div>
+                        <div class="text-[10px] text-slate-400">
+                            Tycoon: <span id="tycoonPctText" class="text-indigo-400 font-bold">0%</span> &bull;
+                            Pet: <span id="petStatusText" class="text-slate-500 font-bold">Locked</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="toggleAvatarModal(true)" title="Customize Roblox Avatar" class="px-2 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/50 text-[11px] font-bold text-sky-200 transition">
+                        🧍 Avatar
+                    </button>
+                    <button onclick="openElementModal()" title="Switch Element" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 transition">
+                        Element
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOP-RIGHT HUD: Role Switcher & Control Panel Toggle -->
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 flex flex-col items-end gap-2">
+        <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-1.5 shadow-xl flex items-center gap-1">
+            <button onclick="setRole('PLAYER')" id="roleBtnPLAYER" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all bg-indigo-600 text-white shadow">
+                PLAYER
+            </button>
+            <button onclick="setRole('ADMIN')" id="roleBtnADMIN" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all text-sky-300 hover:bg-slate-800">
+                🛡️ ADMIN
+            </button>
+            <button onclick="setRole('OWNER')" id="roleBtnOWNER" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all text-amber-400 hover:bg-slate-800">
+                👑 OWNER
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button onclick="toggleSound()" id="soundBtn" class="bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-300 shadow-lg transition">
+                🔊 SFX
+            </button>
+            <button onclick="toggleControlPanel()" id="openPanelBtn" class="hidden bg-slate-900/95 hover:bg-slate-800 backdrop-blur-md border border-indigo-500/60 rounded-xl px-4 py-2 text-xs font-extrabold text-white shadow-xl flex items-center gap-2 transition active:scale-95">
+                <span id="panelBtnIcon">🛡️</span>
+                <span id="panelBtnText">Admin Panel</span>
+                <span class="bg-slate-800 border border-slate-600 px-1.5 py-0.5 rounded text-[10px] text-slate-300">P</span>
+            </button>
+        </div>
+
+        <div class="bg-slate-900/80 backdrop-blur-sm border border-slate-800/90 rounded-xl px-3 py-1.5 text-[10px] text-slate-400 hidden md:flex flex-col gap-0.5 text-right">
+            <div><strong class="text-slate-200">WASD</strong> Move &bull; <strong class="text-slate-200">Space</strong> Jump &bull; <strong class="text-slate-200">Right-Drag / Q,E</strong> Orbit Cam</div>
+            <div><strong class="text-slate-200">Left-Click / 1-4</strong> Cast 3D Powers &bull; <strong class="text-slate-200">T</strong> Elemental Form</div>
+            <div><strong class="text-slate-200">P</strong> Admin / Owner Console</div>
+        </div>
+    </div>
+
+    <!-- BOTTOM HUD: 4-Slot Elemental Hotbar + Elemental Body Transform (T) -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none w-full max-w-2xl px-3">
+        <div id="activePowerBanner" class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-4 py-1.5 rounded-full text-xs font-bold tracking-wide text-slate-200 shadow-lg text-center truncate max-w-full">
+            Choose an Element to begin!
+        </div>
+
+        <div class="bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-2 shadow-2xl flex items-center gap-2 pointer-events-auto">
+            <button onclick="triggerSlot(0)" id="slot0" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-800/90 border-2 border-slate-700 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 overflow-hidden">
+                <span class="absolute top-1 left-2 text-[10px] font-black text-slate-400">1</span>
+                <span class="text-2xl sm:text-3xl mb-0.5" id="slotIcon0">🔥</span>
+                <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight text-slate-200 px-1 truncate w-full text-center" id="slotName0">Power 1</span>
+                <div id="cdOverlay0" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center text-sm font-black text-white hidden"></div>
+            </button>
+
+            <button onclick="triggerSlot(1)" id="slot1" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-800/90 border-2 border-slate-700 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 overflow-hidden">
+                <span class="absolute top-1 left-2 text-[10px] font-black text-slate-400">2</span>
+                <span class="text-2xl sm:text-3xl mb-0.5" id="slotIcon1">🔒</span>
+                <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight text-slate-400 px-1 truncate w-full text-center" id="slotName1">Locked</span>
+                <div id="cdOverlay1" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center text-sm font-black text-white hidden"></div>
+            </button>
+
+            <button onclick="triggerSlot(2)" id="slot2" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-800/90 border-2 border-slate-700 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 overflow-hidden">
+                <span class="absolute top-1 left-2 text-[10px] font-black text-slate-400">3</span>
+                <span class="text-2xl sm:text-3xl mb-0.5" id="slotIcon2">🔒</span>
+                <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight text-slate-400 px-1 truncate w-full text-center" id="slotName2">Locked</span>
+                <div id="cdOverlay2" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center text-sm font-black text-white hidden"></div>
+            </button>
+
+            <button onclick="triggerSlot(3)" id="slot3" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-800/90 border-2 border-slate-700 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 overflow-hidden">
+                <span class="absolute top-1 left-2 text-[10px] font-black text-slate-400">4</span>
+                <span class="text-2xl sm:text-3xl mb-0.5" id="slotIcon3">🔒</span>
+                <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight text-slate-400 px-1 truncate w-full text-center" id="slotName3">Locked</span>
+                <div id="cdOverlay3" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center text-sm font-black text-white hidden"></div>
+            </button>
+
+            <!-- Elemental Body Transformation Button (T) -->
+            <button onclick="toggleElementalForm()" id="transformSlot" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-800/80 border-2 border-fuchsia-500/40 flex flex-col items-center justify-center transition-all hover:scale-105 active:scale-95 overflow-hidden ml-1">
+                <span class="absolute top-1 left-2 text-[10px] font-black text-fuchsia-300">T</span>
+                <span class="text-xl sm:text-2xl mb-0.5" id="transformIcon">🔒</span>
+                <span class="text-[9px] font-extrabold uppercase text-fuchsia-200 px-1 text-center leading-tight" id="transformLabel">Body Form</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ADMIN & OWNER COMMAND PANEL -->
+    <div id="controlPanel" class="fixed right-3 sm:right-4 top-24 z-30 w-[92vw] sm:w-[420px] max-h-[78vh] overflow-y-auto bg-slate-900/95 backdrop-blur-xl border border-slate-700 rounded-3xl shadow-2xl p-5 hidden">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+            <div class="flex items-center gap-2">
+                <span id="panelHeaderBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-500/40">🛡️ ADMIN</span>
+                <h2 id="panelTitle" class="font-display text-lg font-bold text-white">Admin Command Panel</h2>
+            </div>
+            <button onclick="toggleControlPanel()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <!-- OWNER EXCLUSIVE SECTION -->
+        <div id="ownerSection" class="hidden mb-5 bg-gradient-to-br from-amber-500/15 via-yellow-500/10 to-orange-500/15 border border-amber-400/50 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-amber-300 font-black text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <span>👑</span> Owner Supreme Privileges
+                </span>
+                <span class="text-[10px] font-bold text-amber-400/80">UNRESTRICTED</span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2">
+                <button onclick="ownerGrantOmniMode()" id="omniBtn" class="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:brightness-110 text-slate-950 font-black text-xs shadow-lg flex items-center justify-center gap-2 transition active:scale-95">
+                    <span>🌌</span> GRANT ALL 48 ABILITIES (OMNI-ELEMENTAL)
+                </button>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="toggleGodMode()" id="godModeBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                        <span>🛡️</span> God Mode: OFF
+                    </button>
+                    <button onclick="toggleInfiniteCash()" id="infCashBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                        <span>♾️</span> Inf Cash: OFF
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="ownerForceTransform()" class="py-2 px-3 rounded-xl bg-fuchsia-600/80 hover:bg-fuchsia-500 border border-fuchsia-400/40 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                        <span>🧬</span> Force Body Form
+                    </button>
+                    <button onclick="ownerMaxTycoon()" class="py-2 px-3 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-400/40 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                        <span>🏗️</span> Max Floor 1 & 2
+                    </button>
+                </div>
+
+                <button onclick="ownerNukeArena()" class="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-400/50 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-rose-600/30 transition">
+                    <span>☢️</span> NUKE 3D ARENA
+                </button>
+            </div>
+        </div>
+
+        <!-- ADMIN: Instant Element Switcher -->
+        <div class="mb-4">
+            <div class="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Instant Element Switcher (All 12)</div>
+            <div id="adminElementSwitcher" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <!-- ADMIN: Custom Power Arsenal -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-black uppercase tracking-wider text-slate-400">Custom 3D Power Arsenal (48 Moves)</span>
+                <button onclick="adminUnlockCurrentElementAll()" class="text-[10px] font-bold text-sky-400 hover:text-sky-300 underline">
+                    Unlock Current 4
+                </button>
+            </div>
+            <select id="arsenalElementFilter" onchange="renderArsenalList()" class="w-full mb-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none">
+                <option value="ALL">🌟 Show All 48 Powers (All Elements)</option>
+            </select>
+            <div id="arsenalPowerList" class="max-h-44 overflow-y-auto space-y-1.5 pr-1"></div>
+        </div>
+
+        <!-- ADMIN: Cheats, Pet & Sliders -->
+        <div class="mb-4 bg-slate-800/60 border border-slate-700/80 rounded-2xl p-3 space-y-2.5">
+            <div class="text-[11px] font-black uppercase tracking-wider text-slate-400">Stats, Pet & Economy Cheats</div>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="adminAddCash(5000)" class="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-[11px]">
+                    +$5,000 Cash
+                </button>
+                <button onclick="adminAddCash(100000)" class="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-[11px]">
+                    +$100,000 Cash
+                </button>
+                <button onclick="toggleNoCooldown()" id="noCdBtn" class="py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-200 font-bold text-[11px]">
+                    No Cooldown: OFF
+                </button>
+                <button onclick="adminTogglePet()" id="adminPetBtn" class="py-1.5 px-2 rounded-lg bg-indigo-600/40 hover:bg-indigo-600/60 border border-indigo-400/50 text-indigo-200 font-bold text-[11px]">
+                    🐾 Grant 3D Pet
+                </button>
+            </div>
+
+            <div>
+                <div class="flex justify-between text-[11px] font-bold mb-1">
+                    <span class="text-slate-300">Walkspeed Multiplier</span>
+                    <span id="speedValText" class="text-sky-400">1.0x</span>
+                </div>
+                <input type="range" id="speedSlider" min="1" max="3.5" step="0.25" value="1" oninput="setWalkSpeed(this.value)" class="w-full accent-sky-500 cursor-pointer">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-[11px] font-bold mb-1">
+                    <span class="text-slate-300">Damage Multiplier</span>
+                    <span id="dmgValText" class="text-rose-400">1.0x</span>
+                </div>
+                <input type="range" id="dmgSlider" min="1" max="10" step="0.5" value="1" oninput="setDamageMult(this.value)" class="w-full accent-rose-500 cursor-pointer">
+            </div>
+        </div>
+
+        <!-- ADMIN: Arena Enemy & Boss Spawner -->
+        <div>
+            <div class="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">3D Arena Enemy Spawner</div>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="adminSpawnEnemy('knight')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-[11px]">
+                    ⚔️ Knight
+                </button>
+                <button onclick="adminSpawnEnemy('golem')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-rose-300 font-bold text-[11px]">
+                    👹 Golem
+                </button>
+                <button onclick="adminSpawnEnemy('boss')" class="py-2 px-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/50 text-purple-200 font-extrabold text-[11px]">
+                    👑 Overlord
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notifications -->
+    <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+    <script>
+        // =========================================================================
+        // 1. WEB AUDIO SYNTHESIZER
+        // =========================================================================
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let sfxEnabled = true;
+
+        function toggleSound() {
+            sfxEnabled = !sfxEnabled;
+            document.getElementById('soundBtn').textContent = sfxEnabled ? '🔊 SFX' : '🔇 Muted';
+        }
+
+        function playSound(type) {
+            if (!sfxEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'shoot') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.14);
+                } else if (type === 'nova') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(210, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.45);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.start(now); osc.stop(now + 0.45);
+                } else if (type === 'buy') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, now);
+                    osc.frequency.setValueAtTime(880, now + 0.08);
+                    gain.gain.setValueAtTime(0.13, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now); osc.stop(now + 0.24);
+                } else if (type === 'transform') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.4);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.start(now); osc.stop(now + 0.45);
+                } else if (type === 'cash') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1046.5, now);
+                    gain.gain.setValueAtTime(0.035, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.start(now); osc.stop(now + 0.07);
+                }
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 2. ALL 12 ELEMENTS & 48 DISTINCT 3D POWERS
+        // =========================================================================
+        const ELEMENTS = [
+            {
+                id: 'fire', name: 'Fire', title: 'Inferno', icon: '🔥', hex: 0xf97316, secHex: 0xfacc15, primary: '#f97316', secondary: '#fb923c',
+                petName: 'Inferno Drake', formName: 'Solar Phoenix Form',
+                desc: 'Explosive fireballs, flame waves, dash trails & magma meteors',
+                powers: [
+                    { id: 'fire_0', name: 'Blaze Orb', icon: '🔥', type: 'projectile', dmg: 45, cd: 0.38, speed: 55, radius: 1.1, splash: 6.5, hex: 0xf97316, color: '#f97316', desc: 'Fast fiery 3D sphere with splash explosion' },
+                    { id: 'fire_1', name: 'Flame Barrage', icon: '☄️', type: 'multishot', dmg: 35, cd: 1.1, count: 5, spread: 0.55, speed: 50, radius: 0.9, hex: 0xfb923c, color: '#fb923c', desc: 'Launches a fan of 5 blazing firebolts' },
+                    { id: 'fire_2', name: 'Inferno Dash', icon: '💨', type: 'dash', dmg: 65, cd: 1.4, dist: 16, radius: 6, hex: 0xea580c, color: '#ea580c', desc: 'Propels forward leaving a scorching ring' },
+                    { id: 'fire_3', name: 'Magma Cataclysm', icon: '🌋', type: 'ultimate', dmg: 240, cd: 4.5, radius: 15, heal: 35, hex: 0xfacc15, color: '#facc15', desc: 'Calls down a colossal magma pillar & heals HP' }
+                ]
+            },
+            {
+                id: 'water', name: 'Water', title: 'Tidal', icon: '🌊', hex: 0x0ea5e9, secHex: 0x7dd3fc, primary: '#0ea5e9', secondary: '#38bdf8',
+                petName: 'Tidal Leviathan', formName: 'Ocean Sovereign Form',
+                desc: 'Pressurized aqua jets, tidal waves, water shield & tsunami',
+                powers: [
+                    { id: 'water_0', name: 'Aqua Jet', icon: '💧', type: 'projectile', dmg: 42, cd: 0.32, speed: 62, radius: 1.1, pierce: 3, hex: 0x0ea5e9, color: '#0ea5e9', desc: 'Piercing high-pressure water sphere' },
+                    { id: 'water_1', name: 'Tidal Wave', icon: '🌊', type: 'multishot', dmg: 40, cd: 1.2, count: 5, spread: 0.65, speed: 48, radius: 1.2, knockback: 9, hex: 0x38bdf8, color: '#38bdf8', desc: 'Surging wave that pushes enemies back' },
+                    { id: 'water_2', name: 'Hydro Barrier', icon: '🫧', type: 'buff', heal: 50, speedBoost: 1.25, cd: 3.0, radius: 4, hex: 0x0284c7, color: '#38bdf8', desc: 'Surrounds you in healing water spheres (+50 HP)' },
+                    { id: 'water_3', name: 'Tsunami Vortex', icon: '🔱', type: 'ultimate', dmg: 225, cd: 4.2, radius: 16, knockback: 14, hex: 0x7dd3fc, color: '#7dd3fc', desc: 'Expanding ocean shockwave crushing all foes' }
+                ]
+            },
+            {
+                id: 'earth', name: 'Earth', title: 'Terra', icon: '🪨', hex: 0x84cc16, secHex: 0xbef264, primary: '#84cc16', secondary: '#a3e635',
+                petName: 'Crystal Golem', formName: 'Titan Colossus Form',
+                desc: 'Heavy boulders, seismic shockwaves, stone armor & quake',
+                powers: [
+                    { id: 'earth_0', name: 'Granite Boulder', icon: '🪨', type: 'projectile', dmg: 70, cd: 0.62, speed: 44, radius: 1.5, stun: 0.8, hex: 0x84cc16, color: '#84cc16', desc: 'Massive rock that stuns enemies on impact' },
+                    { id: 'earth_1', name: 'Tectonic Shards', icon: '⛰️', type: 'multishot', dmg: 42, cd: 1.3, count: 4, spread: 0.45, speed: 52, radius: 1.0, hex: 0x65a30d, color: '#a3e635', desc: 'Fires 4 jagged stone spikes forward' },
+                    { id: 'earth_2', name: 'Obsidian Armor', icon: '🛡️', type: 'buff', heal: 65, speedBoost: 1.15, cd: 3.4, radius: 4, hex: 0xa3e635, color: '#a3e635', desc: 'Reinforces avatar with stone plates (+65 HP)' },
+                    { id: 'earth_3', name: 'Meteoric Quake', icon: '💥', type: 'ultimate', dmg: 260, cd: 4.6, radius: 15, stun: 2.0, hex: 0xbef264, color: '#bef264', desc: 'Shatters the ground, stunning & crushing enemies' }
+                ]
+            },
+            {
+                id: 'lightning', name: 'Lightning', title: 'Storm', icon: '⚡', hex: 0xeab308, secHex: 0xfef08a, primary: '#eab308', secondary: '#facc15',
+                petName: 'Volt Spark', formName: 'Thunder God Form',
+                desc: 'Hyper-speed lightning bolts, thunder blink & orbital strike',
+                powers: [
+                    { id: 'lightning_0', name: 'Arc Bolt', icon: '⚡', type: 'projectile', dmg: 44, cd: 0.28, speed: 80, radius: 0.95, chain: 12, hex: 0xfacc15, color: '#facc15', desc: 'Ultra-fast bolt that chains to nearby enemies' },
+                    { id: 'lightning_1', name: 'Storm Volley', icon: '🌩️', type: 'multishot', dmg: 36, cd: 1.05, count: 5, spread: 0.5, speed: 75, radius: 0.85, hex: 0xeab308, color: '#fde047', desc: 'Rapid spread of 5 high-voltage orbs' },
+                    { id: 'lightning_2', name: 'Thunder Blink', icon: '🔌', type: 'dash', dmg: 80, cd: 1.25, dist: 19, radius: 7, hex: 0xfef08a, color: '#fef08a', desc: 'Instant lightning teleport with shockwave' },
+                    { id: 'lightning_3', name: 'Zeus Sky Pillar', icon: '⛈️', type: 'ultimate', dmg: 275, cd: 4.2, radius: 14, chain: 15, hex: 0xfde047, color: '#fde047', desc: 'Calls down a blinding vertical thunderbolt' }
+                ]
+            },
+            {
+                id: 'light', name: 'Light', title: 'Radiant', icon: '✨', hex: 0xfef08a, secHex: 0xffffff, primary: '#facc15', secondary: '#fef08a',
+                petName: 'Solar Cherub', formName: 'Radiant Seraph Form',
+                desc: 'Solar lances, prism refraction, divine grace & supernova',
+                powers: [
+                    { id: 'light_0', name: 'Solar Lance', icon: '🌟', type: 'projectile', dmg: 48, cd: 0.34, speed: 72, radius: 1.0, pierce: 4, hex: 0xfef08a, color: '#fef08a', desc: 'Piercing beam sphere of pure sunlight' },
+                    { id: 'light_1', name: 'Prism Refraction', icon: '💎', type: 'multishot', dmg: 34, cd: 1.1, count: 7, spread: 0.8, speed: 64, radius: 0.85, hex: 0xffffff, color: '#ffffff', desc: 'Refracts 7 dazzling light orbs in a wide arc' },
+                    { id: 'light_2', name: 'Radiant Grace', icon: '🔆', type: 'buff', heal: 60, speedBoost: 1.3, cd: 3.0, radius: 4, hex: 0xfde047, color: '#fde047', desc: 'Bathes you in golden light (+60 HP & Speed)' },
+                    { id: 'light_3', name: 'Supernova Domain', icon: '☀️', type: 'ultimate', dmg: 255, cd: 4.4, radius: 17, heal: 40, hex: 0xffffff, color: '#ffffff', desc: 'Blinding star nova purging all nearby foes' }
+                ]
+            },
+            {
+                id: 'darkness', name: 'Darkness', title: 'Shadow', icon: '🌑', hex: 0x9333ea, secHex: 0xc084fc, primary: '#9333ea', secondary: '#c084fc',
+                petName: 'Void Wisp', formName: 'Abyssal Monarch Form',
+                desc: 'Void spheres, umbral warp, shadow rings & black hole',
+                powers: [
+                    { id: 'darkness_0', name: 'Void Sphere', icon: '🔮', type: 'projectile', dmg: 50, cd: 0.36, speed: 58, radius: 1.2, lifesteal: 0.2, hex: 0x9333ea, color: '#c084fc', desc: 'Dark energy orb that drains enemy HP' },
+                    { id: 'darkness_1', name: 'Shadow Barrage', icon: '🦇', type: 'multishot', dmg: 38, cd: 1.15, count: 5, spread: 0.6, speed: 56, radius: 0.95, hex: 0x7e22ce, color: '#a855f7', desc: 'Unleashes 5 homing-feel shadow bolts' },
+                    { id: 'darkness_2', name: 'Umbral Step', icon: '👤', type: 'dash', dmg: 75, cd: 1.2, dist: 18, radius: 6.5, hex: 0xa855f7, color: '#c084fc', desc: 'Vanish through shadows & erupt in dark energy' },
+                    { id: 'darkness_3', name: 'Eclipse Singularity', icon: '🕳️', type: 'ultimate', dmg: 270, cd: 4.5, radius: 16, lifesteal: 0.25, hex: 0x6b21a8, color: '#c084fc', desc: 'Colossal void implosion draining all enemies' }
+                ]
+            },
+            {
+                id: 'devil', name: 'Devil', title: 'Hellfire', icon: '😈', hex: 0xef4444, secHex: 0xf87171, primary: '#ef4444', secondary: '#f87171',
+                petName: 'Hellfire Imp', formName: 'Arch-Demon Overlord Form',
+                desc: 'Brimstone skulls, hellfire waves, soul siphon & cataclysm',
+                powers: [
+                    { id: 'devil_0', name: 'Brimstone Orb', icon: '🔥', type: 'projectile', dmg: 54, cd: 0.38, speed: 58, radius: 1.2, splash: 6, hex: 0xef4444, color: '#ef4444', desc: 'Cursed hellfire sphere with explosive burst' },
+                    { id: 'devil_1', name: 'Hellfire Trident', icon: '🔱', type: 'multishot', dmg: 46, cd: 1.15, count: 3, spread: 0.35, speed: 62, radius: 1.1, hex: 0xdc2626, color: '#f87171', desc: 'Hurls 3 piercing infernal trident bolts' },
+                    { id: 'devil_2', name: 'Soul Siphon', icon: '🩸', type: 'buff', heal: 70, speedBoost: 1.3, cd: 3.2, radius: 4.5, hex: 0xf43f5e, color: '#fb7185', desc: 'Dark pact restoring +70 HP & demonic speed' },
+                    { id: 'devil_3', name: 'Demonic Cataclysm', icon: '👹', type: 'ultimate', dmg: 300, cd: 4.8, radius: 18, lifesteal: 0.25, hex: 0xef4444, color: '#ef4444', desc: 'Apocalyptic hellfire pillar obliterating foes' }
+                ]
+            },
+            {
+                id: 'angel', name: 'Angel', title: 'Celestial', icon: '👼', hex: 0x38bdf8, secHex: 0xfde68a, primary: '#38bdf8', secondary: '#fde047',
+                petName: 'Golden Halo', formName: 'Archangel Seraphim Form',
+                desc: 'Sacred halo rings, seraph wings, heaven spears & rapture',
+                powers: [
+                    { id: 'angel_0', name: 'Halo Disc', icon: '💫', type: 'projectile', dmg: 48, cd: 0.35, speed: 64, radius: 1.15, pierce: 4, hex: 0xfde047, color: '#fde047', desc: 'Spinning golden halo slicing through foes' },
+                    { id: 'angel_1', name: 'Feather Volley', icon: '🕊️', type: 'multishot', dmg: 36, cd: 1.05, count: 6, spread: 0.65, speed: 62, radius: 0.9, hex: 0x38bdf8, color: '#7dd3fc', desc: 'Launches 6 celestial feathers in a fan' },
+                    { id: 'angel_2', name: 'Seraphim Wings', icon: '✨', type: 'buff', heal: 75, speedBoost: 1.45, cd: 3.0, radius: 4.5, hex: 0x7dd3fc, color: '#bae6fd', desc: 'Unfurls angelic wings (+75 HP & hyper speed)' },
+                    { id: 'angel_3', name: 'Rapture Beam', icon: '🌈', type: 'ultimate', dmg: 255, cd: 4.3, radius: 16, heal: 60, hex: 0xfef08a, color: '#fef08a', desc: 'Heavenly light pillar smiting foes & healing you' }
+                ]
+            },
+            {
+                id: 'ice', name: 'Ice', title: 'Frost', icon: '❄️', hex: 0x22d3ee, secHex: 0xa5f3fc, primary: '#22d3ee', secondary: '#67e8f9',
+                petName: 'Frost Crystal', formName: 'Glacial Monarch Form',
+                desc: 'Sub-zero shards, blizzard hail, cryo dash & absolute zero',
+                powers: [
+                    { id: 'ice_0', name: 'Frost Shard', icon: '🧊', type: 'projectile', dmg: 44, cd: 0.34, speed: 62, radius: 1.05, stun: 0.7, hex: 0x22d3ee, color: '#22d3ee', desc: 'Razor icicle that freezes enemies on hit' },
+                    { id: 'ice_1', name: 'Blizzard Hail', icon: '🌨️', type: 'multishot', dmg: 36, cd: 1.2, count: 6, spread: 0.65, speed: 58, radius: 0.95, stun: 0.9, hex: 0x67e8f9, color: '#a5f3fc', desc: 'Volley of 6 freezing cryo-lances' },
+                    { id: 'ice_2', name: 'Glacial Glide', icon: '❄️', type: 'dash', dmg: 60, cd: 1.25, dist: 17, radius: 6, stun: 1.2, hex: 0xa5f3fc, color: '#cffafe', desc: 'Ice-skates forward freezing nearby enemies' },
+                    { id: 'ice_3', name: 'Absolute Zero', icon: '🏔️', type: 'ultimate', dmg: 245, cd: 4.5, radius: 17, stun: 3.0, hex: 0xcffafe, color: '#cffafe', desc: 'Flash-freezes the entire arena solid' }
+                ]
+            },
+            {
+                id: 'wind', name: 'Wind', title: 'Tempest', icon: '🌪️', hex: 0x34d399, secHex: 0xa7f3d0, primary: '#34d399', secondary: '#6ee7b7',
+                petName: 'Zephyr Spirit', formName: 'TempestDjinn Form',
+                desc: 'Gale blades, cyclone dashes, whirlwind & hurricane',
+                powers: [
+                    { id: 'wind_0', name: 'Gale Blade', icon: '🍃', type: 'projectile', dmg: 40, cd: 0.26, speed: 74, radius: 1.1, pierce: 2, hex: 0x34d399, color: '#34d399', desc: 'Rapid-fire crescent wind slice' },
+                    { id: 'wind_1', name: 'Cyclone Dash', icon: '💨', type: 'dash', dmg: 65, cd: 0.95, dist: 20, radius: 6.5, hex: 0x6ee7b7, color: '#6ee7b7', desc: 'Ultra-low cooldown supersonic wind dash' },
+                    { id: 'wind_2', name: 'Zephyr Boost', icon: '🌬️', type: 'buff', heal: 45, speedBoost: 1.55, cd: 2.8, radius: 4, hex: 0x10b981, color: '#a7f3d0', desc: 'Grants extreme wind speed & +45 HP' },
+                    { id: 'wind_3', name: 'Hurricane Nova', icon: '🌪️', type: 'ultimate', dmg: 235, cd: 4.1, radius: 17, knockback: 16, hex: 0xa7f3d0, color: '#a7f3d0', desc: 'Massive tornado burst hurling enemies away' }
+                ]
+            },
+            {
+                id: 'nature', name: 'Nature', title: 'Verdant', icon: '🌿', hex: 0x22c55e, secHex: 0x86efac, primary: '#22c55e', secondary: '#4ade80',
+                petName: 'Forest Pixie', formName: 'Ancient Treant Form',
+                desc: 'Thorn volleys, vine snares, spore bloom & world tree',
+                powers: [
+                    { id: 'nature_0', name: 'Briar Thorn', icon: '🌵', type: 'projectile', dmg: 42, cd: 0.34, speed: 60, radius: 1.0, pierce: 2, hex: 0x22c55e, color: '#22c55e', desc: 'Piercing emerald thorn bolt' },
+                    { id: 'nature_1', name: 'Thorn Volley', icon: '🌿', type: 'multishot', dmg: 35, cd: 1.15, count: 5, spread: 0.55, speed: 58, radius: 0.9, stun: 0.8, hex: 0x16a34a, color: '#4ade80', desc: 'Fires 5 entangling nature needles' },
+                    { id: 'nature_2', name: 'Spore Bloom', icon: '🍄', type: 'buff', heal: 80, speedBoost: 1.25, cd: 3.0, radius: 4.5, hex: 0x4ade80, color: '#86efac', desc: 'Restorative forest bloom (+80 HP)' },
+                    { id: 'nature_3', name: 'World Tree Wrath', icon: '🌳', type: 'ultimate', dmg: 245, cd: 4.4, radius: 16, heal: 50, stun: 1.8, hex: 0x86efac, color: '#86efac', desc: 'Erupts ancient roots across the arena' }
+                ]
+            },
+            {
+                id: 'cosmic', name: 'Cosmic', title: 'Astral Void', icon: '🌌', hex: 0xec4899, secHex: 0x818cf8, primary: '#ec4899', secondary: '#c084fc',
+                petName: 'Saturn Mini-Planet', formName: 'Celestial Galaxy God Form',
+                desc: 'Starfall orbs, nebula volley, wormhole warp & big bang',
+                powers: [
+                    { id: 'cosmic_0', name: 'Starfall Orb', icon: '🌠', type: 'projectile', dmg: 52, cd: 0.34, speed: 68, radius: 1.15, splash: 6.5, hex: 0xec4899, color: '#ec4899', desc: 'Explosive astral star projectile' },
+                    { id: 'cosmic_1', name: 'Nebula Volley', icon: '✨', type: 'multishot', dmg: 40, cd: 1.1, count: 6, spread: 0.7, speed: 64, radius: 0.95, hex: 0x818cf8, color: '#818cf8', desc: 'Fires 6 ionized cosmic plasma spheres' },
+                    { id: 'cosmic_2', name: 'Wormhole Warp', icon: '🪐', type: 'dash', dmg: 85, cd: 1.25, dist: 20, radius: 7, hex: 0xa855f7, color: '#c084fc', desc: 'Folds spacetime to teleport with gravity shock' },
+                    { id: 'cosmic_3', name: 'Big Bang Singularity', icon: '💥', type: 'ultimate', dmg: 315, cd: 4.8, radius: 18, hex: 0xc084fc, color: '#c084fc', desc: 'Detonates a miniature universe obliterating all' }
+                ]
+            }
+        ];
+
+        const ALL_POWERS_MAP = {};
+        ELEMENTS.forEach(el => {
+            el.powers.forEach((p, idx) => {
+                p.elementId = el.id;
+                p.elementName = el.name;
+                p.elementIcon = el.icon;
+                p.slotIndex = idx;
+                ALL_POWERS_MAP[p.id] = p;
+            });
+        });
+
+        // =========================================================================
+        // 3. THREE.JS 3D SCENE, PROCEDURAL TEXTURES & LIGHTING SETUP
+        // =========================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1224);
+        scene.fog = new THREE.FogExp2(0x0b1224, 0.0052);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.5, 450);
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.85);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        dirLight.position.set(45, 85, 55);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 220;
+        const d = 85;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Procedural Roblox Stud Texture
+        function createStudTexture(baseColorHex, studColorHex) {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const g = c.getContext('2d');
+            g.fillStyle = baseColorHex;
+            g.fillRect(0, 0, 128, 128);
+            g.strokeStyle = 'rgba(0,0,0,0.22)';
+            g.lineWidth = 3;
+            g.strokeRect(0, 0, 128, 128);
+
+            // 2x2 Roblox Studs
+            const positions = [[32, 32], [96, 32], [32, 96], [96, 96]];
+            positions.forEach(([sx, sy]) => {
+                g.beginPath();
+                g.arc(sx, sy, 18, 0, Math.PI * 2);
+                g.fillStyle = studColorHex;
+                g.fill();
+                g.lineWidth = 2;
+                g.strokeStyle = 'rgba(255,255,255,0.18)';
+                g.stroke();
+            });
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        // Procedural Conveyor Chevron Texture
+        function createConveyorTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const g = c.getContext('2d');
+            g.fillStyle = '#0f172a';
+            g.fillRect(0, 0, 128, 128);
+            g.strokeStyle = '#38bdf8';
+            g.lineWidth = 10;
+            g.beginPath();
+            g.moveTo(20, 40); g.lineTo(64, 84); g.lineTo(108, 40);
+            g.stroke();
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 10);
+            return tex;
+        }
+        const conveyorTex = createConveyorTexture();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 4. GAME STATE & ROBLOX AVATAR CUSTOMIZATION STATE
+        // =========================================================================
+        const state = {
+            cash: 100,
+            rebirths: 0,
+            infiniteCash: false,
+            role: 'PLAYER',
+            panelOpen: false,
+            godMode: false,
+            noCooldown: false,
+            omniMode: false,
+            speedMultiplier: 1.0,
+            damageMultiplier: 1.0,
+            screenShake: 0,
+            time: 0,
+            waveTimer: 0,
+            hasPet: false,
+            hasBodyUnlock: false,
+            isTransformed: false
+        };
+
+        const avatarConfig = {
+            skinColor: '#facc15', // Classic Roblox Yellow
+            shirtColor: '#2563eb', // Classic Blue Torso
+            pantsColor: '#16a34a', // Classic Green Legs
+            face: 'classic',       // 'classic' | 'epic' | 'fierce' | 'shades' | 'cyber'
+            hat: 'crown'           // 'none' | 'crown' | 'horns' | 'halo' | 'wizard' | 'aura'
+        };
+
+        const player = {
+            x: -24,
+            y: 0,
+            z: 8,
+            vy: 0,
+            onGround: true,
+            radius: 1.3,
+            baseSpeed: 18,
+            hp: 100,
+            maxHp: 100,
+            buffTimer: 0,
+            buffSpeedMult: 1.0,
+            yaw: 0,
+            elementId: 'fire',
+            equippedPowers: [null, null, null, null],
+            unlockedPowerIds: new Set(['fire_0']),
+            selectedSlot: 0,
+            cooldowns: [0, 0, 0, 0],
+            padCooldown: 0,
+            swingTimer: 0
+        };
+
+        // Third-Person Orbital Camera State
+        const camState = {
+            yaw: 0,
+            pitch: 0.42,
+            distance: 24,
+            isDragging: false,
+            lastMouseX: 0,
+            lastMouseY: 0
+        };
+
+        // =========================================================================
+        // 5. BUILD 3D WORLD: BASEPLATE, 2-FLOOR TYCOON & BATTLE ARENA
+        // =========================================================================
+        const FLOOR2_Y = 12;
+
+        // Ground Studded Baseplate
+        const groundTex = createStudTexture('#131c31', '#1e293b');
+        groundTex.repeat.set(45, 35);
+        const groundMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(180, 2, 140),
+            new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.75 })
+        );
+        groundMesh.position.set(10, -1, 0);
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        // Tycoon Base Foundation (Left / West Zone: X from -56 to -8, Z from -32 to +32)
+        const tycoonThemeMeshes = []; // Stores materials that update when Element changes
+
+        const baseFloor1 = new THREE.Mesh(
+            new THREE.BoxGeometry(48, 0.8, 64),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+        );
+        baseFloor1.position.set(-32, 0.4, 0);
+        baseFloor1.receiveShadow = true;
+        scene.add(baseFloor1);
+
+        // Glowing Neon Trim around Floor 1
+        const baseTrimMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.7 });
+        tycoonThemeMeshes.push(baseTrimMat);
+        const baseTrim1 = new THREE.Mesh(new THREE.BoxGeometry(49, 0.5, 65), baseTrimMat);
+        baseTrim1.position.set(-32, 0.25, 0);
+        scene.add(baseTrim1);
+
+        // Moving 3D Conveyor Belt on Floor 1 (X = -38, Z from -22 to +20)
+        const conveyorMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(5.5, 0.6, 42),
+            new THREE.MeshStandardMaterial({ map: conveyorTex, roughness: 0.4 })
+        );
+        conveyorMesh.position.set(-38, 1.0, -1);
+        conveyorMesh.receiveShadow = true;
+        scene.add(conveyorMesh);
+
+        // Bridge from Tycoon Base to Battle Arena
+        const bridgeMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(20, 0.7, 12),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+        );
+        bridgeMesh.position.set(2, 0.35, 0);
+        bridgeMesh.receiveShadow = true;
+        scene.add(bridgeMesh);
+
+        // Battle Arena Platform (Right / East Zone: X from +12 to +88, Z from -38 to +38)
+        const arenaTex = createStudTexture('#1a1423', '#271e35');
+        arenaTex.repeat.set(18, 18);
+        const arenaFloor = new THREE.Mesh(
+            new THREE.BoxGeometry(76, 1.0, 76),
+            new THREE.MeshStandardMaterial({ map: arenaTex, roughness: 0.7 })
+        );
+        arenaFloor.position.set(50, 0.5, 0);
+        arenaFloor.receiveShadow = true;
+        scene.add(arenaFloor);
+
+        const arenaRim = new THREE.Mesh(
+            new THREE.BoxGeometry(77.5, 0.6, 77.5),
+            new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0xe11d48, emissiveIntensity: 0.55 })
+        );
+        arenaRim.position.set(50, 0.3, 0);
+        scene.add(arenaRim);
+
+        // Arena Decorative Stone Pillars & Central Boss Ring
+        const bossRing = new THREE.Mesh(
+            new THREE.RingGeometry(11, 12.5, 48),
+            new THREE.MeshBasicMaterial({ color: 0xe11d48, side: THREE.DoubleSide })
+        );
+        bossRing.rotation.x = -Math.PI / 2;
+        bossRing.position.set(50, 1.05, 0);
+        scene.add(bossRing);
+
+        [[-22, -22], [22, -22], [-22, 22], [22, 22]].forEach(([ox, oz]) => {
+            const pillar = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.2, 2.6, 14, 12),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+            );
+            pillar.position.set(50 + ox, 7.5, oz);
+            pillar.castShadow = true;
+            pillar.receiveShadow = true;
+            scene.add(pillar);
+        });
+
+        // Second Floor & Glowing Staircase Group (Unlocked via Pad)
+        const floor2Group = new THREE.Group();
+        floor2Group.visible = false;
+        scene.add(floor2Group);
+
+        const floor2Deck = new THREE.Mesh(
+            new THREE.BoxGeometry(44, 1.0, 48),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+        );
+        floor2Deck.position.set(-32, FLOOR2_Y - 0.5, -4);
+        floor2Deck.castShadow = true;
+        floor2Deck.receiveShadow = true;
+        floor2Group.add(floor2Deck);
+
+        const floor2Trim = new THREE.Mesh(
+            new THREE.BoxGeometry(45, 0.6, 49),
+            baseTrimMat
+        );
+        floor2Trim.position.set(-32, FLOOR2_Y - 0.6, -4);
+        floor2Group.add(floor2Trim);
+
+        // Translucent Glass Railings on Floor 2
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.32, roughness: 0.1 });
+        const railNorth = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 0.4), glassMat);
+        railNorth.position.set(-32, FLOOR2_Y + 1.6, -27.8);
+        floor2Group.add(railNorth);
+
+        const railWest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 48), glassMat);
+        railWest.position.set(-53.8, FLOOR2_Y + 1.6, -4);
+        floor2Group.add(railWest);
+
+        const railEast = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 48), glassMat);
+        railEast.position.set(-10.2, FLOOR2_Y + 1.6, -4);
+        floor2Group.add(railEast);
+
+        // Wide Glowing 3D Ramp/Stairs from Floor 1 (Z=28, Y=0.8) up to Floor 2 (Z=14, Y=12) at X=-15
+        // Ramp geometry: length in Z = 16, rise in Y = 11.2
+        const rampAngle = Math.atan2(11.2, 16);
+        const rampLength = Math.hypot(16, 11.2);
+        const rampMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(7.5, 0.8, rampLength),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+        );
+        rampMesh.position.set(-15.5, 6.4, 21);
+        rampMesh.rotation.x = rampAngle;
+        rampMesh.castShadow = true;
+        rampMesh.receiveShadow = true;
+        floor2Group.add(rampMesh);
+
+        // Glowing Neon Steps along the ramp
+        for (let s = 0; s < 10; s++) {
+            const t = (s + 0.5) / 10;
+            const step = new THREE.Mesh(
+                new THREE.BoxGeometry(7.8, 0.35, 1.1),
+                baseTrimMat
+            );
+            step.position.set(-15.5, 0.9 + t * 11.1, 28.5 - t * 15.5);
+            floor2Group.add(step);
+        }
+
+        // Floor 1 Base Walls & Laser Door Group (Unlocked via Pad)
+        const wallsGroup = new THREE.Group();
+        wallsGroup.visible = false;
+        scene.add(wallsGroup);
+
+        const wallBack = new THREE.Mesh(new THREE.BoxGeometry(48, 8, 0.8), glassMat);
+        wallBack.position.set(-32, 4.5, -31.6);
+        wallsGroup.add(wallBack);
+
+        const wallFront = new THREE.Mesh(new THREE.BoxGeometry(48, 8, 0.8), glassMat);
+        wallFront.position.set(-32, 4.5, 31.6);
+        wallsGroup.add(wallFront);
+
+        const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.8, 8, 64), glassMat);
+        wallLeft.position.set(-55.6, 4.5, 0);
+        wallsGroup.add(wallLeft);
+
+        const laserDoorMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.0, transparent: true, opacity: 0.45 });
+        tycoonThemeMeshes.push(laserDoorMat);
+        const laserDoor = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 12), laserDoorMat);
+        laserDoor.position.set(-8.2, 4.5, 0);
+        wallsGroup.add(laserDoor);
+
+        // =========================================================================
+        // 6. ARTICULATED 3D ROBLOX R6 AVATAR + ELEMENTAL PET + BODY TRANSFORMATION
+        // =========================================================================
+        const avatarGroup = new THREE.Group();
+        scene.add(avatarGroup);
+
+        // Procedural Roblox Face Texture Generator
+        function createRobloxFaceTexture(faceStyle) {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 128;
+            const g = c.getContext('2d');
+            g.clearRect(0, 0, 128, 128);
+
+            if (faceStyle === 'classic') {
+                g.fillStyle = '#111827';
+                g.beginPath(); g.ellipse(44, 48, 7, 10, 0, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.ellipse(84, 48, 7, 10, 0, 0, Math.PI * 2); g.fill();
+                g.strokeStyle = '#111827'; g.lineWidth = 6; g.lineCap = 'round';
+                g.beginPath(); g.arc(64, 68, 22, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+            } else if (faceStyle === 'epic') {
+                g.fillStyle = '#111827';
+                g.beginPath(); g.arc(44, 48, 8, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.arc(84, 48, 8, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#ffffff';
+                g.beginPath(); g.arc(42, 45, 3, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.arc(82, 45, 3, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#111827';
+                g.beginPath(); g.arc(64, 70, 24, 0, Math.PI); g.fill();
+                g.fillStyle = '#ef4444';
+                g.beginPath(); g.arc(64, 84, 12, Math.PI, 0); g.fill();
+            } else if (faceStyle === 'fierce') {
+                g.strokeStyle = '#111827'; g.lineWidth = 6;
+                g.beginPath(); g.moveTo(30, 38); g.lineTo(54, 48); g.stroke();
+                g.beginPath(); g.moveTo(98, 38); g.lineTo(74, 48); g.stroke();
+                g.fillStyle = '#dc2626';
+                g.beginPath(); g.arc(44, 52, 6, 0, Math.PI * 2); g.fill();
+                g.beginPath(); g.arc(84, 52, 6, 0, Math.PI * 2); g.fill();
+                g.strokeStyle = '#111827'; g.lineWidth = 5;
+                g.beginPath(); g.moveTo(42, 84); g.lineTo(64, 76); g.lineTo(86, 84); g.stroke();
+            } else if (faceStyle === 'shades') {
+                g.fillStyle = '#090d16';
+                g.fillRect(22, 38, 38, 20);
+                g.fillRect(68, 38, 38, 20);
+                g.fillRect(58, 42, 12, 6);
+                g.fillStyle = 'rgba(255,255,255,0.35)';
+                g.fillRect(28, 41, 14, 4);
+                g.fillRect(74, 41, 14, 4);
+                g.strokeStyle = '#111827'; g.lineWidth = 5;
+                g.beginPath(); g.arc(64, 72, 18, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+            } else if (faceStyle === 'cyber') {
+                g.fillStyle = '#06b6d4';
+                g.fillRect(24, 40, 80, 16);
+                g.fillStyle = '#ffffff';
+                g.fillRect(32, 45, 64, 5);
+                g.strokeStyle = '#06b6d4'; g.lineWidth = 4;
+                g.strokeRect(44, 74, 40, 10);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        // R6 Body Materials
+        const skinMat = new THREE.MeshStandardMaterial({ color: avatarConfig.skinColor, roughness: 0.5 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: avatarConfig.shirtColor, roughness: 0.6 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: avatarConfig.pantsColor, roughness: 0.7 });
+        const faceDecalMat = new THREE.MeshBasicMaterial({ map: createRobloxFaceTexture('classic'), transparent: true });
+
+        // R6 Parts (Total height ~ 5.0 units, feet at Y=0)
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), pantsMat);
+        leftLeg.position.set(-0.5, 1.0, 0);
+        leftLeg.castShadow = true;
+        avatarGroup.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), pantsMat);
+        rightLeg.position.set(0.5, 1.0, 0);
+        rightLeg.castShadow = true;
+        avatarGroup.add(rightLeg);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 1.0), shirtMat);
+        torso.position.set(0, 3.0, 0);
+        torso.castShadow = true;
+        avatarGroup.add(torso);
+
+        // Pivots at shoulders so arms swing naturally
+        const leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-1.5, 3.8, 0);
+        const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), skinMat);
+        leftArm.position.set(0, -0.8, 0);
+        leftArm.castShadow = true;
+        leftArmPivot.add(leftArm);
+        avatarGroup.add(leftArmPivot);
+
+        const rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(1.5, 3.8, 0);
+        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.0, 0.95), skinMat);
+        rightArm.position.set(0, -0.8, 0);
+        rightArm.castShadow = true;
+        rightArmPivot.add(rightArm);
+        avatarGroup.add(rightArmPivot);
+
+        // Glowing Elemental Orb held in Right Hand
+        const handOrbMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.2 });
+        const handOrb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), handOrbMat);
+        handOrb.position.set(0, -1.9, 0.3);
+        rightArmPivot.add(handOrb);
+
+        // Blocky Roblox Head
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 4.65, 0);
+        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.3, 1.35), skinMat);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Face Plane on front (+Z) of Head
+        const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.2), faceDecalMat);
+        facePlane.position.set(0, 0, 0.69);
+        headGroup.add(facePlane);
+        avatarGroup.add(headGroup);
+
+        // Hat / Accessory Container on Head
+        const hatGroup = new THREE.Group();
+        hatGroup.position.set(0, 0.72, 0);
+        headGroup.add(hatGroup);
+
+        // Elemental Body Transformation Aura Group (Wings + Orbiting Rings + Ground Halo)
+        const transformAuraGroup = new THREE.Group();
+        transformAuraGroup.visible = false;
+        avatarGroup.add(transformAuraGroup);
+
+        const transformRingMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.3, side: THREE.DoubleSide });
+        const transformHalo = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.8, 32), transformRingMat);
+        transformHalo.rotation.x = -Math.PI / 2;
+        transformHalo.position.y = 0.2;
+        transformAuraGroup.add(transformHalo);
+
+        const transformOrbitRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.14, 12, 36), transformRingMat);
+        transformOrbitRing.position.y = 3.0;
+        transformOrbitRing.rotation.x = 0.5;
+        transformAuraGroup.add(transformOrbitRing);
+
+        // Elemental Wings attached to Torso when Transformed
+        const leftWing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 0.18), transformRingMat);
+        leftWing.position.set(-2.0, 3.4, -0.65);
+        leftWing.rotation.y = 0.35;
+        transformAuraGroup.add(leftWing);
+
+        const rightWing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 0.18), transformRingMat);
+        rightWing.position.set(2.0, 3.4, -0.65);
+        rightWing.rotation.y = -0.35;
+        transformAuraGroup.add(rightWing);
+
+        // Floating 3D Elemental Companion Pet
+        const petGroup = new THREE.Group();
+        petGroup.visible = false;
+        scene.add(petGroup);
+
+        const petCoreMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.0, roughness: 0.2 });
+        const petBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), petCoreMat);
+        petBody.castShadow = true;
+        petGroup.add(petBody);
+
+        const petRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 10, 24), petCoreMat);
+        petRing.rotation.x = Math.PI / 2;
+        petGroup.add(petRing);
+
+        const petWingL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.1), petCoreMat);
+        petWingL.position.set(-0.85, 0.1, 0);
+        petGroup.add(petWingL);
+
+        const petWingR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.1), petCoreMat);
+        petWingR.position.set(0.85, 0.1, 0);
+        petGroup.add(petWingR);
+
+        let petAttackTimer = 0;
+
+        function rebuildHatMesh() {
+            while (hatGroup.children.length > 0) {
+                hatGroup.remove(hatGroup.children[0]);
+            }
+            const el = getCurrentElement();
+            if (avatarConfig.hat === 'crown') {
+                const crownMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.2 });
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.58, 0.35, 8), crownMat);
+                base.position.y = 0.15;
+                hatGroup.add(base);
+                for (let i = 0; i < 4; i++) {
+                    const a = (i * Math.PI) / 2;
+                    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 4), crownMat);
+                    spike.position.set(Math.cos(a) * 0.45, 0.45, Math.sin(a) * 0.45);
+                    hatGroup.add(spike);
+                }
+            } else if (avatarConfig.hat === 'horns') {
+                const hornMat = new THREE.MeshStandardMaterial({ color: el.hex, emissive: el.hex, emissiveIntensity: 0.6 });
+                const hL = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 8), hornMat);
+                hL.position.set(-0.55, 0.3, 0.1);
+                hL.rotation.z = 0.45;
+                hatGroup.add(hL);
+                const hR = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 8), hornMat);
+                hR.position.set(0.55, 0.3, 0.1);
+                hR.rotation.z = -0.45;
+                hatGroup.add(hR);
+            } else if (avatarConfig.hat === 'halo') {
+                const haloMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.2 });
+                const halo = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.08, 10, 24), haloMat);
+                halo.rotation.x = Math.PI / 2;
+                halo.position.y = 0.48;
+                hatGroup.add(halo);
+            } else if (avatarConfig.hat === 'wizard') {
+                const wizMat = new THREE.MeshStandardMaterial({ color: el.hex, roughness: 0.5 });
+                const brim = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.12, 16), wizMat);
+                brim.position.y = 0.05;
+                hatGroup.add(brim);
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.35, 16), wizMat);
+                cone.position.y = 0.72;
+                hatGroup.add(cone);
+            } else if (avatarConfig.hat === 'aura') {
+                const auraMat = new THREE.MeshStandardMaterial({ color: el.hex, emissive: el.hex, emissiveIntensity: 1.3 });
+                for (let i = 0; i < 3; i++) {
+                    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), auraMat);
+                    const a = (i * Math.PI * 2) / 3;
+                    orb.position.set(Math.cos(a) * 0.9, 0.25, Math.sin(a) * 0.9);
+                    hatGroup.add(orb);
+                }
+            }
+        }
+
+        function applyAvatarAppearance() {
+            const el = getCurrentElement();
+            if (state.isTransformed) {
+                skinMat.color.setHex(el.secHex);
+                skinMat.emissive.setHex(el.hex);
+                skinMat.emissiveIntensity = 0.55;
+
+                shirtMat.color.setHex(el.hex);
+                shirtMat.emissive.setHex(el.hex);
+                shirtMat.emissiveIntensity = 0.75;
+
+                pantsMat.color.setHex(el.hex);
+                pantsMat.emissive.setHex(el.secHex);
+                pantsMat.emissiveIntensity = 0.45;
+
+                avatarGroup.scale.set(1.35, 1.35, 1.35);
+                transformAuraGroup.visible = true;
+                transformRingMat.color.setHex(el.hex);
+                transformRingMat.emissive.setHex(el.secHex);
+            } else {
+                skinMat.color.set(avatarConfig.skinColor);
+                skinMat.emissive.setHex(0x000000);
+                skinMat.emissiveIntensity = 0;
+
+                shirtMat.color.set(avatarConfig.shirtColor);
+                shirtMat.emissive.setHex(0x000000);
+                shirtMat.emissiveIntensity = 0;
+
+                pantsMat.color.set(avatarConfig.pantsColor);
+                pantsMat.emissive.setHex(0x000000);
+                pantsMat.emissiveIntensity = 0;
+
+                avatarGroup.scale.set(1, 1, 1);
+                transformAuraGroup.visible = false;
+            }
+            faceDecalMat.map = createRobloxFaceTexture(avatarConfig.face);
+            faceDecalMat.needsUpdate = true;
+            rebuildHatMesh();
+        }
+
+        // =========================================================================
+        // 7. 3D TYCOON PURCHASE PADS & STRUCTURES (FLOOR 1 & FLOOR 2)
+        // =========================================================================
+        let tycoonPads = [];
+        const padMeshesGroup = new THREE.Group();
+        scene.add(padMeshesGroup);
+
+        function buildTycoonPads() {
+            while (padMeshesGroup.children.length > 0) {
+                padMeshesGroup.remove(padMeshesGroup.children[0]);
+            }
+
+            const el = getCurrentElement();
+            tycoonPads = [
+                // FLOOR 1 PADS (y = 0.8)
+                {
+                    id: 'collector', name: `${el.name} Collector`, category: 'Core', cost: 0, purchased: true,
+                    x: -38, y: 0.8, z: 22, w: 7, d: 5, requires: null
+                },
+                {
+                    id: 'dropper_1', name: `${el.name} Dropper 1`, category: 'Dropper', cost: 0, purchased: true,
+                    x: -46, y: 0.8, z: -18, w: 5.5, d: 4.5, dropRate: 1.4, dropTimer: 0, orbValue: 20, requires: null
+                },
+                {
+                    id: 'upgrader_1', name: 'Neon Upgrader (2x)', category: 'Upgrader', cost: 150, purchased: false,
+                    x: -46, y: 0.8, z: -6, w: 5.5, d: 4.5, multiplier: 2, gateZ: -6, requires: 'dropper_1'
+                },
+                {
+                    id: 'power_pad_1', name: `Power 2: ${el.powers[1].name}`, category: 'PowerPad', powerSlot: 1, cost: 200, purchased: false,
+                    x: -22, y: 0.8, z: -22, w: 6, d: 5, requires: 'dropper_1'
+                },
+                {
+                    id: 'dropper_2', name: `${el.name} Dropper 2`, category: 'Dropper', cost: 350, purchased: false,
+                    x: -30, y: 0.8, z: -12, w: 5.5, d: 4.5, dropRate: 1.15, dropTimer: 0, orbValue: 55, requires: 'upgrader_1'
+                },
+                {
+                    id: 'walls_laser', name: 'Base Walls & Laser Door', category: 'Defense', cost: 450, purchased: false,
+                    x: -15, y: 0.8, z: -12, w: 6, d: 5, requires: 'power_pad_1'
+                },
+                {
+                    id: 'power_pad_2', name: `Power 3: ${el.powers[2].name}`, category: 'PowerPad', powerSlot: 2, cost: 650, purchased: false,
+                    x: -22, y: 0.8, z: -2, w: 6, d: 5, requires: 'walls_laser'
+                },
+                {
+                    id: 'upgrader_2', name: 'Plasma Upgrader (3x)', category: 'Upgrader', cost: 900, purchased: false,
+                    x: -46, y: 0.8, z: 8, w: 5.5, d: 4.5, multiplier: 3, gateZ: 8, requires: 'dropper_2'
+                },
+                {
+                    id: 'dropper_3', name: 'Hyper Core Dropper', category: 'Dropper', cost: 1400, purchased: false,
+                    x: -30, y: 0.8, z: 4, w: 5.5, d: 4.5, dropRate: 0.95, dropTimer: 0, orbValue: 140, requires: 'upgrader_2'
+                },
+                {
+                    id: 'power_pad_3', name: `Ultimate: ${el.powers[3].name}`, category: 'PowerPad', powerSlot: 3, cost: 2200, purchased: false,
+                    x: -22, y: 0.8, z: 10, w: 6, d: 5, requires: 'power_pad_2'
+                },
+                {
+                    id: 'floor_2', name: '🏗️ UNLOCK 2ND FLOOR & STAIRS', category: 'Floor2', cost: 3500, purchased: false,
+                    x: -15.5, y: 0.8, z: 26, w: 7, d: 5.5, requires: 'power_pad_3'
+                },
+
+                // FLOOR 2 PADS (y = FLOOR2_Y = 12)
+                {
+                    id: 'sky_dropper', name: '☁️ Sky Reactor Dropper', category: 'Dropper', cost: 5000, purchased: false,
+                    x: -44, y: FLOOR2_Y, z: -16, w: 6, d: 5, dropRate: 0.8, dropTimer: 0, orbValue: 350, isSky: true, requires: 'floor_2'
+                },
+                {
+                    id: 'pet_pad', name: `🐾 ELEMENTAL PET`, category: 'PetPad', cost: 6500, purchased: false,
+                    x: -24, y: FLOOR2_Y, z: -16, w: 6.5, d: 5.5, requires: 'floor_2'
+                },
+                {
+                    id: 'body_pad', name: `🧬 ELEMENTAL BODY FORM`, category: 'BodyPad', cost: 10000, purchased: false,
+                    x: -34, y: FLOOR2_Y, z: -4, w: 7, d: 6, requires: 'pet_pad'
+                },
+                {
+                    id: 'rebirth_pad', name: `✨ REBIRTH SHRINE`, category: 'Rebirth', cost: 20000, purchased: false,
+                    x: -34, y: FLOOR2_Y, z: 10, w: 7.5, d: 6, requires: 'body_pad'
+                }
+            ];
+
+            // Create 3D Meshes for each Pad & Built Structure
+            tycoonPads.forEach(pad => {
+                // Glowing Neon Floor Pad
+                const padMat = new THREE.MeshStandardMaterial({
+                    color: el.hex, emissive: el.hex, emissiveIntensity: 0.85, transparent: true, opacity: 0.85
+                });
+                const padMesh = new THREE.Mesh(new THREE.BoxGeometry(pad.w, 0.35, pad.d), padMat);
+                padMesh.position.set(pad.x, pad.y + 0.18, pad.z);
+                padMeshesGroup.add(padMesh);
+                pad.padMesh = padMesh;
+                pad.padMat = padMat;
+
+                // Built 3D Structure Group (hidden until purchased)
+                const structGroup = new THREE.Group();
+                structGroup.position.set(pad.x, pad.y, pad.z);
+                structGroup.visible = pad.purchased;
+                padMeshesGroup.add(structGroup);
+                pad.structGroup = structGroup;
+
+                if (pad.category === 'Core') {
+                    const basin = new THREE.Mesh(
+                        new THREE.BoxGeometry(7.5, 1.4, 5.5),
+                        new THREE.MeshStandardMaterial({ color: 0x059669, emissive: 0x10b981, emissiveIntensity: 0.6 })
+                    );
+                    basin.position.y = 0.7;
+                    structGroup.add(basin);
+                } else if (pad.category === 'Dropper') {
+                    const body = new THREE.Mesh(
+                        new THREE.BoxGeometry(4.5, 4.5, 4.0),
+                        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+                    );
+                    body.position.y = 2.25;
+                    body.castShadow = true;
+                    structGroup.add(body);
+
+                    // Spout extending over conveyor (conveyor X is -38)
+                    const dirToConv = pad.x < -38 ? 1 : -1;
+                    const spout = new THREE.Mesh(
+                        new THREE.BoxGeometry(Math.abs(-38 - pad.x), 1.0, 1.4),
+                        baseTrimMat
+                    );
+                    spout.position.set((-38 - pad.x) / 2, 3.8, 0);
+                    structGroup.add(spout);
+                } else if (pad.category === 'Upgrader') {
+                    const pillar = new THREE.Mesh(
+                        new THREE.BoxGeometry(3.5, 5.0, 3.5),
+                        new THREE.MeshStandardMaterial({ color: 0x1e293b })
+                    );
+                    pillar.position.y = 2.5;
+                    structGroup.add(pillar);
+
+                    const laserBeam = new THREE.Mesh(
+                        new THREE.BoxGeometry(11, 3.2, 0.3),
+                        new THREE.MeshStandardMaterial({ color: el.secHex, emissive: el.secHex, emissiveIntensity: 1.0, transparent: true, opacity: 0.45 })
+                    );
+                    laserBeam.position.set(8, 2.2, 0);
+                    structGroup.add(laserBeam);
+                    pad.laserMat = laserBeam.material;
+                } else if (pad.category === 'PowerPad' || pad.category === 'PetPad' || pad.category === 'BodyPad' || pad.category === 'Rebirth') {
+                    const ped = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.8, 2.3, 1.4, 12),
+                        new THREE.MeshStandardMaterial({ color: 0x334155 })
+                    );
+                    ped.position.y = 0.7;
+                    structGroup.add(ped);
+
+                    const orb = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(1.1, 0),
+                        baseTrimMat
+                    );
+                    orb.position.y = 2.8;
+                    structGroup.add(orb);
+                    pad.floatOrb = orb;
+                }
+            });
+        }
+
+        // Dynamic 3D Entities
+        let resourceCubes = [];
+        let projectiles3D = [];
+        let enemies3D = [];
+        let particles3D = [];
+        let shockwaves3D = [];
+
+        // =========================================================================
+        // 8. ELEMENT SELECTION & AVATAR CUSTOMIZER LOGIC
+        // =========================================================================
+        function getCurrentElement() {
+            return ELEMENTS.find(e => e.id === player.elementId) || ELEMENTS[0];
+        }
+
+        function renderElementModal() {
+            const grid = document.getElementById('elementGrid');
+            grid.innerHTML = '';
+            ELEMENTS.forEach(el => {
+                const isSelected = player.elementId === el.id;
+                const card = document.createElement('button');
+                card.onclick = () => selectElement(el.id, true);
+                card.className = `text-left p-3.5 rounded-2xl border-2 transition-all hover:scale-[1.03] active:scale-95 flex flex-col justify-between bg-slate-800/85 hover:bg-slate-800 ${
+                    isSelected ? 'ring-2 ring-white' : ''
+                }`;
+                card.style.borderColor = el.primary;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-3xl">${el.icon}</span>
+                            <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full" style="background:${el.primary}33; color:${el.secondary}">${el.title}</span>
+                        </div>
+                        <div class="font-display text-lg font-bold text-white">${el.name}</div>
+                        <p class="text-[11px] text-slate-400 leading-snug mt-0.5 mb-2">${el.desc}</p>
+                    </div>
+                    <div class="space-y-1 pt-2 border-t border-slate-700/70 text-[10px]">
+                        <div class="text-amber-300 font-bold">🐾 Pet: ${el.petName}</div>
+                        <div class="text-fuchsia-300 font-bold">🧬 Form: ${el.formName}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function openElementModal() {
+            renderElementModal();
+            document.getElementById('closeElementModalBtn').classList.remove('hidden');
+            document.getElementById('elementModal').classList.remove('hidden');
+        }
+
+        function closeElementModal() {
+            document.getElementById('elementModal').classList.add('hidden');
+        }
+
+        function selectElement(elementId, closeAfter = false) {
+            player.elementId = elementId;
+            const el = getCurrentElement();
+
+            player.unlockedPowerIds.add(el.powers[0].id);
+            for (let i = 0; i < 4; i++) {
+                const p = el.powers[i];
+                const unlocked =
+                    i === 0 ||
+                    state.omniMode ||
+                    player.unlockedPowerIds.has(p.id) ||
+                    (tycoonPads[3] && tycoonPads[3].purchased && i === 1) ||
+                    (tycoonPads[6] && tycoonPads[6].purchased && i === 2) ||
+                    (tycoonPads[9] && tycoonPads[9].purchased && i === 3);
+
+                if (unlocked) {
+                    player.unlockedPowerIds.add(p.id);
+                    player.equippedPowers[i] = p;
+                } else {
+                    player.equippedPowers[i] = null;
+                }
+            }
+
+            // Re-theme 3D Tycoon Materials, Hand Orb, Pet & Transformation Aura
+            baseTrimMat.color.setHex(el.hex);
+            baseTrimMat.emissive.setHex(el.hex);
+            laserDoorMat.color.setHex(el.hex);
+            laserDoorMat.emissive.setHex(el.hex);
+            handOrbMat.color.setHex(el.hex);
+            handOrbMat.emissive.setHex(el.hex);
+            petCoreMat.color.setHex(el.hex);
+            petCoreMat.emissive.setHex(el.secHex);
+
+            tycoonPads.forEach(pad => {
+                if (pad.padMat) {
+                    const c = pad.category === 'Rebirth' ? 0xfacc15 : el.hex;
+                    pad.padMat.color.setHex(c);
+                    pad.padMat.emissive.setHex(c);
+                }
+                if (pad.laserMat) {
+                    pad.laserMat.color.setHex(el.secHex);
+                    pad.laserMat.emissive.setHex(el.secHex);
+                }
+            });
+
+            if (tycoonPads.length > 0) {
+                tycoonPads[0].name = `${el.name} Collector`;
+                tycoonPads[1].name = `${el.name} Dropper 1`;
+                tycoonPads[3].name = `Power 2: ${el.powers[1].name}`;
+                tycoonPads[4].name = `${el.name} Dropper 2`;
+                tycoonPads[6].name = `Power 3: ${el.powers[2].name}`;
+                tycoonPads[9].name = `Ultimate: ${el.powers[3].name}`;
+                tycoonPads[12].name = `🐾 Pet: ${el.petName}`;
+                tycoonPads[13].name = `🧬 ${el.formName}`;
+            }
+
+            document.getElementById('hudElementIcon').textContent = el.icon;
+            document.getElementById('hudElementName').textContent = `${el.name} (${el.title})`;
+            document.getElementById('hudElementName').style.color = el.secondary;
+
+            applyAvatarAppearance();
+            updateHotbarUI();
+            updateTransformUI();
+            renderArsenalList();
+            spawnBurst3D(player.x, player.y + 2, player.z, el.hex, 25);
+            playSound('buy');
+
+            if (closeAfter) {
+                closeElementModal();
+                showToast(`${el.icon} Element set to ${el.name}!`, 'info');
+            }
+        }
+
+        // Avatar Customizer UI Builder
+        function initAvatarCustomizerUI() {
+            const skins = ['#facc15', '#fde68a', '#f5d0a9', '#d2a679', '#8d5524', '#38bdf8', '#a855f7'];
+            const shirts = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#f97316', '#0f172a', '#f8fafc'];
+            const pants = ['#16a34a', '#1e293b', '#1d4ed8', '#78350f', '#4c1d95', '#334155'];
+            const faces = [
+                { id: 'classic', label: '😊 Classic' },
+                { id: 'epic', label: '😃 Epic Face' },
+                { id: 'fierce', label: '😠 Fierce' },
+                { id: 'shades', label: '😎 Shades' },
+                { id: 'cyber', label: '🤖 Cyber' }
+            ];
+            const hats = [
+                { id: 'none', label: 'None' },
+                { id: 'crown', label: '👑 Crown' },
+                { id: 'horns', label: '😈 Horns' },
+                { id: 'halo', label: '😇 Halo' },
+                { id: 'wizard', label: '🧙 Wizard' },
+                { id: 'aura', label: '✨ Orbs' }
+            ];
+
+            const makeSwatches = (containerId, colors, key) => {
+                const el = document.getElementById(containerId);
+                colors.forEach(hex => {
+                    const b = document.createElement('button');
+                    b.className = 'w-8 h-8 rounded-xl border-2 border-white/30 hover:scale-110 transition';
+                    b.style.backgroundColor = hex;
+                    b.onclick = () => {
+                        avatarConfig[key] = hex;
+                        applyAvatarAppearance();
+                    };
+                    el.appendChild(b);
+                });
+            };
+            makeSwatches('skinToneSwatches', skins, 'skinColor');
+            makeSwatches('shirtSwatches', shirts, 'shirtColor');
+            makeSwatches('pantsSwatches', pants, 'pantsColor');
+
+            const faceBox = document.getElementById('faceButtons');
+            faces.forEach(f => {
+                const b = document.createElement('button');
+                b.className = 'py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-slate-200';
+                b.textContent = f.label;
+                b.onclick = () => { avatarConfig.face = f.id; applyAvatarAppearance(); };
+                faceBox.appendChild(b);
+            });
+
+            const hatBox = document.getElementById('hatButtons');
+            hats.forEach(h => {
+                const b = document.createElement('button');
+                b.className = 'py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold text-slate-200';
+                b.textContent = h.label;
+                b.onclick = () => { avatarConfig.hat = h.id; applyAvatarAppearance(); };
+                hatBox.appendChild(b);
+            });
+        }
+
+        function toggleAvatarModal(show) {
+            document.getElementById('avatarModal').classList.toggle('hidden', !show);
+        }
+
+        // =========================================================================
+        // 9. ELEMENTAL BODY TRANSFORMATION (FLOOR 2 REWARD)
+        // =========================================================================
+        function toggleElementalForm() {
+            if (!state.hasBodyUnlock && state.role !== 'OWNER') {
+                showToast('Unlock the 2nd Floor & step on the Elemental Body Form Altar ($10,000)!', 'warn');
+                return;
+            }
+            state.isTransformed = !state.isTransformed;
+            const el = getCurrentElement();
+
+            if (state.isTransformed) {
+                player.maxHp = 200;
+                player.hp = Math.min(player.maxHp, player.hp + 100);
+                showToast(`🧬 ${el.formName.toUpperCase()} ACTIVATED! (+100% HP, +100% DMG, +40% Speed)`, 'owner');
+            } else {
+                player.maxHp = 100;
+                player.hp = Math.min(player.maxHp, player.hp);
+                showToast('Reverted to Normal Roblox Avatar', 'info');
+            }
+
+            applyAvatarAppearance();
+            updateHealthUI();
+            updateTransformUI();
+            spawnBurst3D(player.x, player.y + 3, player.z, el.hex, 38);
+            playSound('transform');
+        }
+
+        function updateTransformUI() {
+            const btn = document.getElementById('transformSlot');
+            const icon = document.getElementById('transformIcon');
+            const label = document.getElementById('transformLabel');
+            const el = getCurrentElement();
+
+            if (!state.hasBodyUnlock && state.role !== 'OWNER') {
+                icon.textContent = '🔒';
+                label.textContent = 'Body Form';
+                btn.style.borderColor = 'rgba(217, 70, 239, 0.35)';
+            } else if (state.isTransformed) {
+                icon.textContent = el.icon;
+                label.textContent = 'ACTIVE!';
+                btn.style.borderColor = '#facc15';
+                btn.style.boxShadow = `0 0 20px ${el.primary}`;
+            } else {
+                icon.textContent = '🧬';
+                label.textContent = 'Transform';
+                btn.style.borderColor = '#d946ef';
+                btn.style.boxShadow = 'none';
+            }
+        }
+
+        // =========================================================================
+        // 10. CONTROLS, RAYCAST AIMING & 3D SPELL CASTING
+        // =========================================================================
+        const keys = {};
+        const raycaster = new THREE.Raycaster();
+        const mouseNDC = new THREE.Vector2();
+        const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
+
+        function getMouseAimPoint3D() {
+            aimPlane.constant = -(player.y + 1.5);
+            raycaster.setFromCamera(mouseNDC, camera);
+            const target = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(aimPlane, target)) {
+                return target;
+            }
+            return new THREE.Vector3(player.x + Math.sin(camState.yaw) * 15, player.y + 1.5, player.z + Math.cos(camState.yaw) * 15);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            keys[k] = true;
+
+            if (k === '1') triggerSlot(0);
+            if (k === '2') triggerSlot(1);
+            if (k === '3') triggerSlot(2);
+            if (k === '4') triggerSlot(3);
+            if (k === 't') toggleElementalForm();
+            if (k === ' ' && player.onGround) {
+                player.vy = 20;
+                player.onGround = false;
+            }
+            if (k === 'p') {
+                if (state.role !== 'PLAYER') toggleControlPanel();
+                else showToast('Select ADMIN or OWNER in the top-right bar first!', 'info');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 2) {
+                camState.isDragging = true;
+                camState.lastMouseX = e.clientX;
+                camState.lastMouseY = e.clientY;
+            } else if (e.button === 0) {
+                mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                castPower(player.selectedSlot);
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            if (camState.isDragging) {
+                const dx = e.clientX - camState.lastMouseX;
+                const dy = e.clientY - camState.lastMouseY;
+                camState.yaw -= dx * 0.007;
+                camState.pitch = Math.max(0.15, Math.min(1.25, camState.pitch + dy * 0.006));
+                camState.lastMouseX = e.clientX;
+                camState.lastMouseY = e.clientY;
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 2) camState.isDragging = false;
+        });
+
+        window.addEventListener('wheel', (e) => {
+            camState.distance = Math.max(10, Math.min(52, camState.distance + e.deltaY * 0.015));
+        });
+
+        function triggerSlot(idx) {
+            player.selectedSlot = idx;
+            updateHotbarUI();
+            castPower(idx);
+        }
+
+        function castPower(slotIdx) {
+            const power = player.equippedPowers[slotIdx];
+            if (!power) {
+                const el = getCurrentElement();
+                showToast(`Unlock "${el.powers[slotIdx].name}" on its Tycoon Pedestal!`, 'warn');
+                return;
+            }
+            if (player.cooldowns[slotIdx] > 0 && !state.godMode && !state.noCooldown) return;
+
+            player.cooldowns[slotIdx] = (state.godMode || state.noCooldown) ? 0 : power.cd;
+            player.swingTimer = 0.25;
+
+            const aimPt = getMouseAimPoint3D();
+            const dir = new THREE.Vector3(aimPt.x - player.x, 0, aimPt.z - player.z);
+            if (dir.lengthSq() < 0.01) dir.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+            dir.normalize();
+            player.yaw = Math.atan2(dir.x, dir.z);
+
+            const formBonus = state.isTransformed ? 2.0 : 1.0;
+            const dmgMult = state.damageMultiplier * formBonus * (state.godMode ? 10 : 1) * (1 + state.rebirths * 0.5);
+            const finalDmg = Math.round((power.dmg || 45) * dmgMult);
+
+            const spawnPos = new THREE.Vector3(player.x + dir.x * 2.2, player.y + 3.0, player.z + dir.z * 2.2);
+
+            if (power.type === 'projectile') {
+                spawnProjectile3D(spawnPos, dir, power, finalDmg);
+                playSound('shoot');
+            } else if (power.type === 'multishot') {
+                const count = power.count || 5;
+                const spread = power.spread || 0.55;
+                const baseAngle = Math.atan2(dir.x, dir.z);
+                for (let i = 0; i < count; i++) {
+                    const offset = count === 1 ? 0 : -spread / 2 + (spread / (count - 1)) * i;
+                    const a = baseAngle + offset;
+                    const subDir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+                    spawnProjectile3D(spawnPos, subDir, power, finalDmg);
+                }
+                playSound('shoot');
+            } else if (power.type === 'dash') {
+                spawnBurst3D(player.x, player.y + 2, player.z, power.hex, 18);
+                player.x = Math.max(-52, Math.min(84, player.x + dir.x * power.dist));
+                player.z = Math.max(-34, Math.min(34, player.z + dir.z * power.dist));
+                spawnShockwave3D(player.x, player.y + 1, player.z, power.radius, power.hex);
+                playSound('shoot');
+
+                enemies3D.forEach(enemy => {
+                    if (Math.hypot(enemy.x - player.x, enemy.z - player.z) <= power.radius + enemy.radius) {
+                        damageEnemy3D(enemy, finalDmg, power.color, { stun: power.stun || 0 });
+                    }
+                });
+            } else if (power.type === 'buff') {
+                if (power.heal) {
+                    player.hp = Math.min(player.maxHp, player.hp + power.heal);
+                    updateHealthUI();
+                    showToast(`+${power.heal} HP & Elemental Surge!`, 'info');
+                }
+                if (power.speedBoost) {
+                    player.buffTimer = 4.0;
+                    player.buffSpeedMult = power.speedBoost;
+                }
+                spawnShockwave3D(player.x, player.y + 1, player.z, power.radius || 5, power.hex);
+                spawnBurst3D(player.x, player.y + 2.5, player.z, power.hex, 24);
+                playSound('buy');
+            } else if (power.type === 'ultimate') {
+                const tx = Math.max(-50, Math.min(84, aimPt.x));
+                const tz = Math.max(-34, Math.min(34, aimPt.z));
+                spawnShockwave3D(tx, 1.2, tz, power.radius, power.hex);
+                spawnBurst3D(tx, 3.0, tz, power.hex, 45);
+                state.screenShake = 0.65;
+                playSound('nova');
+
+                if (power.heal) {
+                    player.hp = Math.min(player.maxHp, player.hp + power.heal);
+                    updateHealthUI();
+                }
+
+                [...enemies3D].forEach(enemy => {
+                    if (Math.hypot(enemy.x - tx, enemy.z - tz) <= power.radius + enemy.radius) {
+                        damageEnemy3D(enemy, finalDmg, power.color, {
+                            stun: power.stun || 0,
+                            lifesteal: power.lifesteal || 0,
+                            knockbackFrom: power.knockback ? { x: tx, z: tz, force: power.knockback } : null
+                        });
+                    }
+                });
+            }
+        }
+
+        function spawnProjectile3D(pos, dir, power, finalDmg) {
+            const mesh = new THREE.Mesh(
+                new THREE.SphereGeometry(power.radius || 1.0, 14, 14),
+                new THREE.MeshStandardMaterial({ color: power.hex, emissive: power.hex, emissiveIntensity: 1.2 })
+            );
+            mesh.position.copy(pos);
+            scene.add(mesh);
+
+            projectiles3D.push({
+                mesh,
+                vx: dir.x * (power.speed || 55),
+                vz: dir.z * (power.speed || 55),
+                radius: power.radius || 1.0,
+                damage: finalDmg,
+                hex: power.hex,
+                color: power.color,
+                life: 1.5,
+                pierce: power.pierce || 1,
+                splash: power.splash || 0,
+                stun: power.stun || 0,
+                chain: power.chain || 0,
+                knockback: power.knockback || 0
+            });
+        }
+
+        function spawnShockwave3D(x, y, z, maxRadius, hex) {
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.5, 1.4, 32),
+                new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(x, y, z);
+            scene.add(ring);
+            shockwaves3D.push({ mesh: ring, maxRadius, life: 0.45, maxLife: 0.45 });
+        }
+
+        function spawnBurst3D(x, y, z, hex, count = 16) {
+            const geom = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+            const mat = new THREE.MeshBasicMaterial({ color: hex });
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(geom, mat);
+                m.position.set(x, y, z);
+                scene.add(m);
+                const a = Math.random() * Math.PI * 2;
+                const spd = 4 + Math.random() * 14;
+                particles3D.push({
+                    mesh: m,
+                    vx: Math.cos(a) * spd,
+                    vy: 3 + Math.random() * 10,
+                    vz: Math.sin(a) * spd,
+                    life: 0.45 + Math.random() * 0.3
+                });
+            }
+        }
+
+        // =========================================================================
+        // 11. 3D ARENA ENEMIES & BOSSES
+        // =========================================================================
+        function spawnEnemy3D(type, x, z) {
+            const cfg = {
+                knight: { name: 'Corrupted Knight', scale: 1.15, hp: 280, speed: 9.5, dmg: 14, reward: 110, hex: 0xf97316, color: '#fb923c' },
+                golem:  { name: 'Void Golem', scale: 1.5, hp: 480, speed: 7.0, dmg: 22, reward: 200, hex: 0xe11d48, color: '#f43f5e' },
+                boss:   { name: '👑 FALLEN OVERLORD', scale: 2.6, hp: 2400, speed: 6.2, dmg: 35, reward: 1400, hex: 0x9333ea, color: '#c084fc' }
+            }[type] || { name: 'Corrupted Knight', scale: 1.15, hp: 280, speed: 9.5, dmg: 14, reward: 110, hex: 0xf97316, color: '#fb923c' };
+
+            const group = new THREE.Group();
+            group.position.set(x, 1.0, z);
+            group.scale.set(cfg.scale, cfg.scale, cfg.scale);
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.hex, roughness: 0.4 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+
+            const torsoM = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 1.1), bodyMat);
+            torsoM.position.y = 2.6;
+            torsoM.castShadow = true;
+            group.add(torsoM);
+
+            const headM = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), darkMat);
+            headM.position.y = 4.4;
+            headM.castShadow = true;
+            group.add(headM);
+
+            // Glowing Eyes
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), eyeMat);
+            eyeL.position.set(-0.32, 4.45, 0.72);
+            group.add(eyeL);
+            const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), eyeMat);
+            eyeR.position.set(0.32, 4.45, 0.72);
+            group.add(eyeR);
+
+            scene.add(group);
+
+            enemies3D.push({
+                type, name: cfg.name, group,
+                x, z,
+                radius: 1.5 * cfg.scale,
+                height: 5.5 * cfg.scale,
+                hp: cfg.hp, maxHp: cfg.hp,
+                speed: cfg.speed, damage: cfg.dmg,
+                reward: cfg.reward, hex: cfg.hex, color: cfg.color,
+                stunTimer: 0, attackCd: 0
+            });
+        }
+
+        function initArena3D() {
+            spawnEnemy3D('knight', 36, -14);
+            spawnEnemy3D('knight', 38, 14);
+            spawnEnemy3D('golem', 58, -12);
+            spawnEnemy3D('boss', 65, 6);
+        }
+
+        function damageEnemy3D(enemy, amount, color, opts = {}) {
+            if (!enemy || enemy.hp <= 0) return;
+            enemy.hp -= amount;
+            if (opts.stun) enemy.stunTimer = Math.max(enemy.stunTimer, opts.stun);
+            if (opts.lifesteal) {
+                player.hp = Math.min(player.maxHp, player.hp + Math.max(3, Math.round(amount * opts.lifesteal)));
+                updateHealthUI();
+            }
+            if (opts.knockbackFrom) {
+                const ang = Math.atan2(enemy.x - opts.knockbackFrom.x, enemy.z - opts.knockbackFrom.z);
+                enemy.x += Math.sin(ang) * opts.knockbackFrom.force;
+                enemy.z += Math.cos(ang) * opts.knockbackFrom.force;
+            }
+            if (opts.chain) {
+                enemies3D.forEach(other => {
+                    if (other !== enemy && other.hp > 0 && Math.hypot(other.x - enemy.x, other.z - enemy.z) <= opts.chain) {
+                        other.hp -= Math.round(amount * 0.55);
+                        spawnBurst3D(other.x, 2.5, other.z, enemy.hex, 6);
+                    }
+                });
+            }
+
+            spawnBurst3D(enemy.x, 2.5, enemy.z, enemy.hex, 8);
+
+            for (let i = enemies3D.length - 1; i >= 0; i--) {
+                const e = enemies3D[i];
+                if (e.hp <= 0) {
+                    const gain = Math.round(e.reward * (1 + state.rebirths * 0.5));
+                    if (!state.infiniteCash) state.cash += gain;
+                    updateCashUI();
+                    spawnBurst3D(e.x, 3.0, e.z, e.hex, 24);
+                    showToast(`Defeated ${e.name}! +$${gain.toLocaleString()}`, 'info');
+                    scene.remove(e.group);
+                    enemies3D.splice(i, 1);
+                }
+            }
+        }
+
+        // =========================================================================
+        // 12. ADMIN & OWNER CONTROL PANEL ACTIONS
+        // =========================================================================
+        function setRole(newRole) {
+            state.role = newRole;
+            ['PLAYER', 'ADMIN', 'OWNER'].forEach(r => {
+                const btn = document.getElementById('roleBtn' + r);
+                if (r === newRole) {
+                    if (r === 'PLAYER') btn.className = 'px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all bg-indigo-600 text-white shadow';
+                    if (r === 'ADMIN') btn.className = 'px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all bg-sky-600 text-white shadow';
+                    if (r === 'OWNER') btn.className = 'px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black shadow owner-glow';
+                } else {
+                    btn.className = `px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-extrabold transition-all ${r === 'OWNER' ? 'text-amber-400' : (r === 'ADMIN' ? 'text-sky-300' : 'text-slate-300')} hover:bg-slate-800`;
+                }
+            });
+
+            const openBtn = document.getElementById('openPanelBtn');
+            const panel = document.getElementById('controlPanel');
+            const ownerSection = document.getElementById('ownerSection');
+
+            if (newRole === 'PLAYER') {
+                openBtn.classList.add('hidden');
+                panel.classList.add('hidden');
+                state.panelOpen = false;
+            } else if (newRole === 'ADMIN') {
+                openBtn.classList.remove('hidden');
+                document.getElementById('panelBtnIcon').textContent = '🛡️';
+                document.getElementById('panelBtnText').textContent = 'Admin Panel';
+                document.getElementById('panelHeaderBadge').textContent = '🛡️ ADMIN';
+                document.getElementById('panelTitle').textContent = 'Admin Command Panel';
+                ownerSection.classList.add('hidden');
+                panel.classList.remove('hidden');
+                state.panelOpen = true;
+                showToast('🛡️ ADMIN MODE ACTIVATED!', 'admin');
+            } else if (newRole === 'OWNER') {
+                openBtn.classList.remove('hidden');
+                document.getElementById('panelBtnIcon').textContent = '👑';
+                document.getElementById('panelBtnText').textContent = 'Owner Console';
+                document.getElementById('panelHeaderBadge').textContent = '👑 OWNER';
+                document.getElementById('panelTitle').textContent = 'Owner Supreme Console';
+                ownerSection.classList.remove('hidden');
+                panel.classList.remove('hidden');
+                state.panelOpen = true;
+                updateTransformUI();
+                showToast('👑 OWNER MODE UNLOCKED!', 'owner');
+            }
+        }
+
+        function toggleControlPanel() {
+            if (state.role === 'PLAYER') return;
+            state.panelOpen = !state.panelOpen;
+            document.getElementById('controlPanel').classList.toggle('hidden', !state.panelOpen);
+        }
+
+        function populateAdminMenus() {
+            const switcher = document.getElementById('adminElementSwitcher');
+            ELEMENTS.forEach(el => {
+                const btn = document.createElement('button');
+                btn.onclick = () => selectElement(el.id, false);
+                btn.className = 'py-1.5 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 flex items-center justify-center gap-1 truncate';
+                btn.innerHTML = `<span>${el.icon}</span><span class="truncate">${el.name}</span>`;
+                switcher.appendChild(btn);
+            });
+
+            const filter = document.getElementById('arsenalElementFilter');
+            ELEMENTS.forEach(el => {
+                const opt = document.createElement('option');
+                opt.value = el.id;
+                opt.textContent = `${el.icon} ${el.name} (${el.title}) — 4 Powers`;
+                filter.appendChild(opt);
+            });
+            renderArsenalList();
+        }
+
+        function renderArsenalList() {
+            const list = document.getElementById('arsenalPowerList');
+            const filterVal = document.getElementById('arsenalElementFilter').value;
+            list.innerHTML = '';
+
+            ELEMENTS.forEach(el => {
+                if (filterVal !== 'ALL' && el.id !== filterVal) return;
+                el.powers.forEach((p, idx) => {
+                    const isUnlocked = state.omniMode || player.unlockedPowerIds.has(p.id);
+                    const equippedSlot = player.equippedPowers.findIndex(ep => ep && ep.id === p.id);
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-slate-800/80 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-base">${p.icon}</span>
+                            <div class="truncate">
+                                <div class="font-bold text-white truncate">${p.name}</div>
+                                <div class="text-[10px]" style="color:${el.secondary}">${el.icon} ${el.name} &bull; Slot ${idx + 1}</div>
+                            </div>
+                        </div>
+                        <button onclick="adminGrantPower('${p.id}')" class="px-2.5 py-1 rounded-lg ${equippedSlot !== -1 ? 'bg-emerald-600' : 'bg-sky-600 hover:bg-sky-500'} text-white font-bold text-[10px] shrink-0">
+                            ${equippedSlot !== -1 ? `Slot ${equippedSlot + 1} ✓` : (isUnlocked ? 'Equip' : 'Grant')}
+                        </button>
+                    `;
+                    list.appendChild(row);
+                });
+            });
+        }
+
+        function adminGrantPower(powerId) {
+            const p = ALL_POWERS_MAP[powerId];
+            if (!p) return;
+            player.unlockedPowerIds.add(powerId);
+            player.equippedPowers[p.slotIndex] = p;
+            player.selectedSlot = p.slotIndex;
+            updateHotbarUI();
+            renderArsenalList();
+            showToast(`Equipped ${p.icon} ${p.name} to Slot ${p.slotIndex + 1}!`, 'admin');
+        }
+
+        function adminUnlockCurrentElementAll() {
+            const el = getCurrentElement();
+            el.powers.forEach((p, idx) => {
+                player.unlockedPowerIds.add(p.id);
+                player.equippedPowers[idx] = p;
+            });
+            updateHotbarUI();
+            renderArsenalList();
+            showToast(`Unlocked all 4 ${el.name} powers!`, 'admin');
+        }
+
+        function adminAddCash(amount) {
+            state.cash += amount;
+            updateCashUI();
+            playSound('cash');
+            showToast(`+$${amount.toLocaleString()} Cash added!`, 'admin');
+        }
+
+        function toggleNoCooldown() {
+            state.noCooldown = !state.noCooldown;
+            const btn = document.getElementById('noCdBtn');
+            btn.textContent = state.noCooldown ? 'No Cooldown: ON' : 'No Cooldown: OFF';
+            btn.className = state.noCooldown
+                ? 'py-1.5 px-2 rounded-lg bg-amber-500 text-slate-950 font-black text-[11px]'
+                : 'py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-200 font-bold text-[11px]';
+        }
+
+        function adminTogglePet() {
+            state.hasPet = !state.hasPet;
+            petGroup.visible = state.hasPet;
+            const el = getCurrentElement();
+            document.getElementById('petStatusText').textContent = state.hasPet ? el.petName : 'Locked';
+            document.getElementById('petStatusText').className = state.hasPet ? 'text-amber-300 font-bold' : 'text-slate-500 font-bold';
+            showToast(state.hasPet ? `🐾 Summoned ${el.petName}!` : 'Pet dismissed', 'admin');
+        }
+
+        function setWalkSpeed(val) {
+            state.speedMultiplier = parseFloat(val);
+            document.getElementById('speedValText').textContent = state.speedMultiplier.toFixed(2).replace(/\.00$/, '.0') + 'x';
+        }
+
+        function setDamageMult(val) {
+            state.damageMultiplier = parseFloat(val);
+            document.getElementById('dmgValText').textContent = state.damageMultiplier.toFixed(1) + 'x';
+        }
+
+        function adminSpawnEnemy(type) {
+            spawnEnemy3D(type, 36 + Math.random() * 34, -22 + Math.random() * 44);
+            showToast(`Spawned 3D ${type.toUpperCase()} in Battle Arena!`, 'admin');
+        }
+
+        // OWNER ACTIONS
+        function ownerGrantOmniMode() {
+            state.omniMode = true;
+            Object.keys(ALL_POWERS_MAP).forEach(id => player.unlockedPowerIds.add(id));
+            getCurrentElement().powers.forEach((p, i) => player.equippedPowers[i] = p);
+            document.getElementById('omniBtn').innerHTML = '<span>🌌</span> OMNI-ELEMENTAL ACTIVE (48/48)';
+            updateHotbarUI();
+            renderArsenalList();
+            playSound('nova');
+            showToast('👑 ALL 48 ABILITIES UNLOCKED!', 'owner');
+        }
+
+        function toggleGodMode() {
+            state.godMode = !state.godMode;
+            const btn = document.getElementById('godModeBtn');
+            btn.textContent = state.godMode ? '🛡️ God Mode: ON' : '🛡️ God Mode: OFF';
+            btn.className = state.godMode
+                ? 'py-2 px-3 rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-lg'
+                : 'py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 font-extrabold text-xs flex items-center justify-center gap-1.5';
+            updateHealthUI();
+            showToast(state.godMode ? '👑 GOD MODE ENABLED!' : 'God Mode Disabled', 'owner');
+        }
+
+        function toggleInfiniteCash() {
+            state.infiniteCash = !state.infiniteCash;
+            const btn = document.getElementById('infCashBtn');
+            btn.textContent = state.infiniteCash ? '♾️ Inf Cash: ON' : '♾️ Inf Cash: OFF';
+            btn.className = state.infiniteCash
+                ? 'py-2 px-3 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-lg'
+                : 'py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-1.5';
+            updateCashUI();
+        }
+
+        function ownerForceTransform() {
+            state.hasBodyUnlock = true;
+            if (!state.isTransformed) toggleElementalForm();
+        }
+
+        function ownerMaxTycoon() {
+            const el = getCurrentElement();
+            tycoonPads.forEach(pad => {
+                if (pad.category === 'Rebirth') return;
+                pad.purchased = true;
+                if (pad.structGroup) pad.structGroup.visible = true;
+                if (pad.padMesh) pad.padMesh.visible = false;
+                if (pad.category === 'PowerPad') {
+                    player.unlockedPowerIds.add(el.powers[pad.powerSlot].id);
+                    player.equippedPowers[pad.powerSlot] = el.powers[pad.powerSlot];
+                }
+            });
+            floor2Group.visible = true;
+            wallsGroup.visible = true;
+            state.hasPet = true;
+            petGroup.visible = true;
+            state.hasBodyUnlock = true;
+            document.getElementById('petStatusText').textContent = el.petName;
+            document.getElementById('petStatusText').className = 'text-amber-300 font-bold';
+            updateHotbarUI();
+            updateTransformUI();
+            updateTycoonProgressUI();
+            renderArsenalList();
+            playSound('buy');
+            showToast('👑 FLOOR 1 & FLOOR 2 100% MAXED OUT!', 'owner');
+        }
+
+        function ownerNukeArena() {
+            state.screenShake = 1.0;
+            playSound('nova');
+            spawnShockwave3D(50, 1.5, 0, 38, 0xfacc15);
+            spawnBurst3D(50, 4, 0, 0xfacc15, 70);
+
+            let totalReward = 0;
+            enemies3D.forEach(e => {
+                totalReward += e.reward;
+                scene.remove(e.group);
+            });
+            enemies3D = [];
+
+            if (totalReward > 0 && !state.infiniteCash) {
+                state.cash += totalReward;
+                updateCashUI();
+            }
+            showToast(`☢️ 3D ARENA NUKED! +$${totalReward.toLocaleString()}!`, 'owner');
+        }
+
+        // =========================================================================
+        // 13. HUD & PROJECTED 3D LABELS UPDATE
+        // =========================================================================
+        const labelsContainer = document.getElementById('labelsContainer');
+
+        function updateProjectedLabels() {
+            labelsContainer.innerHTML = '';
+            const tempVec = new THREE.Vector3();
+
+            const projectToScreen = (x, y, z) => {
+                tempVec.set(x, y, z);
+                tempVec.project(camera);
+                if (tempVec.z > 1) return null; // Behind camera
+                return {
+                    sx: (tempVec.x * 0.5 + 0.5) * window.innerWidth,
+                    sy: (-tempVec.y * 0.5 + 0.5) * window.innerHeight
+                };
+            };
+
+            // Project Unpurchased Tycoon Pad Labels
+            tycoonPads.forEach(pad => {
+                if (pad.purchased) return;
+                if (pad.requires) {
+                    const req = tycoonPads.find(p => p.id === pad.requires);
+                    if (req && !req.purchased) return;
+                }
+                const pos = projectToScreen(pad.x, pad.y + 1.8, pad.z);
+                if (!pos || pos.sx < -100 || pos.sx > window.innerWidth + 100 || pos.sy < -100 || pos.sy > window.innerHeight + 100) return;
+
+                const div = document.createElement('div');
+                div.className = 'world-label bg-slate-950/85 border border-slate-600/80 rounded-xl px-2.5 py-1 text-center shadow-lg';
+                div.style.left = `${pos.sx}px`;
+                div.style.top = `${pos.sy}px`;
+                div.innerHTML = `
+                    <div class="text-[11px] font-extrabold text-white">${pad.name}</div>
+                    <div class="font-display text-xs font-bold text-emerald-400">$${pad.cost.toLocaleString()}</div>
+                `;
+                labelsContainer.appendChild(div);
+            });
+
+            // Project Enemy 3D Health Bars
+            enemies3D.forEach(enemy => {
+                const pos = projectToScreen(enemy.x, 1.0 + enemy.height + 0.6, enemy.z);
+                if (!pos || pos.sx < -100 || pos.sx > window.innerWidth + 100) return;
+                const pct = Math.max(0, (enemy.hp / enemy.maxHp) * 100);
+                const div = document.createElement('div');
+                div.className = 'world-label flex flex-col items-center';
+                div.style.left = `${pos.sx}px`;
+                div.style.top = `${pos.sy}px`;
+                div.innerHTML = `
+                    <div class="text-[11px] font-black text-white mb-0.5">${enemy.stunTimer > 0 ? '❄️ FROZEN' : enemy.name}</div>
+                    <div class="w-24 h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                        <div class="h-full bg-rose-500" style="width:${pct}%"></div>
+                    </div>
+                `;
+                labelsContainer.appendChild(div);
+            });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            let style = 'bg-slate-900/95 border-slate-700 text-slate-200';
+            if (type === 'admin') style = 'bg-sky-950/95 border-sky-500/70 text-sky-200';
+            if (type === 'owner') style = 'bg-amber-950/95 border-amber-400/90 text-amber-200 font-black';
+            if (type === 'warn') style = 'bg-rose-950/95 border-rose-500/70 text-rose-200';
+
+            el.className = `px-4 py-1.5 rounded-full border backdrop-blur-md text-xs font-bold shadow-xl transition-all duration-300 ${style}`;
+            el.textContent = message;
+            container.appendChild(el);
+
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 2400);
+        }
+
+        function updateCashUI() {
+            document.getElementById('cashDisplay').textContent = state.infiniteCash ? '♾️ INFINITE' : `$${Math.floor(state.cash).toLocaleString()}`;
+            document.getElementById('rebirthDisplay').textContent = state.rebirths;
+        }
+
+        function updateHealthUI() {
+            const hpText = document.getElementById('hpText');
+            const hpBar = document.getElementById('hpBar');
+            if (state.godMode) {
+                hpText.textContent = '∞ / ∞';
+                hpBar.style.width = '100%';
+            } else {
+                hpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+                hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            }
+        }
+
+        function updateTycoonProgressUI() {
+            const buildable = tycoonPads.filter(p => p.category !== 'Rebirth');
+            const done = buildable.filter(p => p.purchased).length;
+            document.getElementById('tycoonPctText').textContent = `${Math.round((done / buildable.length) * 100)}%`;
+        }
+
+        function updateHotbarUI() {
+            const banner = document.getElementById('activePowerBanner');
+            const activeP = player.equippedPowers[player.selectedSlot];
+            if (activeP) {
+                banner.innerHTML = `<span style="color:${activeP.color}">${activeP.icon} ${activeP.name}</span> &mdash; ${activeP.desc}`;
+            } else {
+                const el = getCurrentElement();
+                banner.textContent = `Slot ${player.selectedSlot + 1} Locked — Step on "${el.powers[player.selectedSlot].name}" pad in your Tycoon!`;
+            }
+
+            for (let i = 0; i < 4; i++) {
+                const slotBtn = document.getElementById('slot' + i);
+                const iconEl = document.getElementById('slotIcon' + i);
+                const nameEl = document.getElementById('slotName' + i);
+                const p = player.equippedPowers[i];
+                const selected = player.selectedSlot === i;
+
+                if (p) {
+                    iconEl.textContent = p.icon;
+                    nameEl.textContent = p.name;
+                    nameEl.style.color = p.color;
+                } else {
+                    iconEl.textContent = '🔒';
+                    nameEl.textContent = 'Locked';
+                    nameEl.style.color = '#64748b';
+                }
+                slotBtn.style.borderColor = selected ? (p ? p.color : '#818cf8') : '#334155';
+                slotBtn.style.boxShadow = selected && p ? `0 0 18px ${p.color}66` : 'none';
+            }
+        }
+
+        // =========================================================================
+        // 14. 3D SIMULATION LOOP (MOVEMENT, STAIRS/FLOOR 2, PET, COMBAT)
+        // =========================================================================
+        function update(dt) {
+            state.time += dt;
+            const el = getCurrentElement();
+
+            // Animate Conveyor Texture
+            conveyorTex.offset.y -= dt * 1.4;
+
+            // Camera Q/E keyboard rotation
+            if (keys['q']) camState.yaw += 2.0 * dt;
+            if (keys['e']) camState.yaw -= 2.0 * dt;
+
+            // Buff Timer
+            if (player.buffTimer > 0) {
+                player.buffTimer -= dt;
+                if (player.buffTimer <= 0) player.buffSpeedMult = 1.0;
+            }
+
+            // Camera-relative WASD Movement
+            let forward = 0;
+            let right = 0;
+            if (keys['w'] || keys['arrowup']) forward += 1;
+            if (keys['s'] || keys['arrowdown']) forward -= 1;
+            if (keys['d'] || keys['arrowright']) right += 1;
+            if (keys['a'] || keys['arrowleft']) right -= 1;
+
+            const isMoving = forward !== 0 || right !== 0;
+            if (isMoving) {
+                const len = Math.hypot(forward, right);
+                forward /= len;
+                right /= len;
+
+                const sinY = Math.sin(camState.yaw);
+                const cosY = Math.cos(camState.yaw);
+                // Forward vector in XZ is (-sinY, -cosY), Right vector is (cosY, -sinY)
+                const moveX = -sinY * forward + cosY * right;
+                const moveZ = -cosY * forward - sinY * right;
+
+                const transformSpeed = state.isTransformed ? 1.4 : 1.0;
+                const spd = player.baseSpeed * state.speedMultiplier * player.buffSpeedMult * transformSpeed;
+                player.x += moveX * spd * dt;
+                player.z += moveZ * spd * dt;
+                player.yaw = Math.atan2(moveX, moveZ);
+            }
+
+            // World Bounds
+            player.x = Math.max(-54, Math.min(86, player.x));
+            player.z = Math.max(-35, Math.min(35, player.z));
+
+            // Floor & 2nd Floor Staircase Height Calculation
+            let groundHeight = 0.8; // Floor 1 & Arena surface
+            if (floor2Group.visible) {
+                // Check if on 3D Staircase Ramp (X between -19.5 and -11.5, Z between 14 and 29)
+                if (player.x >= -19.5 && player.x <= -11.5 && player.z >= 14 && player.z <= 29) {
+                    const t = Math.max(0, Math.min(1, (29 - player.z) / 15));
+                    groundHeight = 0.8 + t * (FLOOR2_Y - 0.8);
+                } else if (
+                    player.x >= -54 && player.x <= -10 &&
+                    player.z >= -28 && player.z <= 20 &&
+                    player.y >= FLOOR2_Y - 2.5
+                ) {
+                    groundHeight = FLOOR2_Y;
+                }
+            }
+
+            // Gravity & Jumping
+            player.vy -= 48 * dt;
+            player.y += player.vy * dt;
+            if (player.y <= groundHeight) {
+                player.y = groundHeight;
+                player.vy = 0;
+                player.onGround = true;
+            }
+
+            // Update Roblox R6 Avatar Position & Procedural Limb Animations
+            const hoverOffset = state.isTransformed ? 0.65 + Math.sin(state.time * 4) * 0.25 : 0;
+            avatarGroup.position.set(player.x, player.y + hoverOffset, player.z);
+            avatarGroup.rotation.y = player.yaw;
+
+            if (isMoving && player.onGround && !state.isTransformed) {
+                const swing = Math.sin(state.time * 12) * 0.65;
+                leftLeg.rotation.x = swing;
+                rightLeg.rotation.x = -swing;
+                leftArmPivot.rotation.x = -swing * 0.7;
+                if (player.swingTimer <= 0) rightArmPivot.rotation.x = swing * 0.7;
+            } else {
+                leftLeg.rotation.x = 0;
+                rightLeg.rotation.x = 0;
+                leftArmPivot.rotation.x = state.isTransformed ? -0.35 : 0;
+                if (player.swingTimer <= 0) rightArmPivot.rotation.x = state.isTransformed ? -0.35 : 0;
+            }
+
+            if (player.swingTimer > 0) {
+                player.swingTimer -= dt;
+                rightArmPivot.rotation.x = -1.6;
+            }
+
+            if (state.isTransformed) {
+                transformOrbitRing.rotation.z += dt * 2.5;
+                transformOrbitRing.rotation.y += dt * 1.8;
+                leftWing.rotation.y = 0.35 + Math.sin(state.time * 6) * 0.22;
+                rightWing.rotation.y = -0.35 - Math.sin(state.time * 6) * 0.22;
+            }
+
+            // Floating 3D Elemental Companion Pet AI & Orbiting
+            if (state.hasPet) {
+                const targetPetX = player.x - Math.cos(player.yaw) * 2.4;
+                const targetPetY = player.y + 4.8 + Math.sin(state.time * 4.5) * 0.45;
+                const targetPetZ = player.z + Math.sin(player.yaw) * 2.4;
+
+                petGroup.position.x += (targetPetX - petGroup.position.x) * Math.min(1, dt * 7);
+                petGroup.position.y += (targetPetY - petGroup.position.y) * Math.min(1, dt * 7);
+                petGroup.position.z += (targetPetZ - petGroup.position.z) * Math.min(1, dt * 7);
+                petRing.rotation.z += dt * 3;
+                petWingL.rotation.z = Math.sin(state.time * 10) * 0.35;
+                petWingR.rotation.z = -Math.sin(state.time * 10) * 0.35;
+
+                // Pet auto-fires mini elemental bolts at nearby enemies!
+                petAttackTimer += dt;
+                if (petAttackTimer >= 1.1 && enemies3D.length > 0) {
+                    let nearest = null;
+                    let bestDist = 28;
+                    enemies3D.forEach(en => {
+                        const d = Math.hypot(en.x - petGroup.position.x, en.z - petGroup.position.z);
+                        if (d < bestDist) { bestDist = d; nearest = en; }
+                    });
+                    if (nearest) {
+                        petAttackTimer = 0;
+                        const pDir = new THREE.Vector3(nearest.x - petGroup.position.x, 0, nearest.z - petGroup.position.z).normalize();
+                        spawnProjectile3D(petGroup.position.clone(), pDir, {
+                            speed: 55, radius: 0.65, hex: el.secHex, color: el.secondary
+                        }, Math.round(28 * (1 + state.rebirths * 0.5)));
+                    }
+                }
+            }
+
+            // Third-Person Orbital Camera Positioning
+            const shakeX = (Math.random() - 0.5) * state.screenShake;
+            const shakeY = (Math.random() - 0.5) * state.screenShake;
+            if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - 2.2 * dt);
+
+            const camX = player.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.distance + shakeX;
+            const camY = player.y + 3.5 + Math.sin(camState.pitch) * camState.distance + shakeY;
+            const camZ = player.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.distance;
+            camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 12));
+            camera.lookAt(player.x, player.y + 3.0, player.z);
+
+            // Cooldowns
+            for (let i = 0; i < 4; i++) {
+                if (player.cooldowns[i] > 0) {
+                    player.cooldowns[i] = Math.max(0, player.cooldowns[i] - dt);
+                    const cdEl = document.getElementById('cdOverlay' + i);
+                    if (player.cooldowns[i] > 0 && !state.godMode && !state.noCooldown) {
+                        cdEl.classList.remove('hidden');
+                        cdEl.textContent = player.cooldowns[i].toFixed(1) + 's';
+                    } else {
+                        cdEl.classList.add('hidden');
+                    }
+                }
+            }
+
+            // Base Safe Zone Healing
+            if (player.x < -8 && player.hp < player.maxHp) {
+                player.hp = Math.min(player.maxHp, player.hp + 20 * dt);
+                updateHealthUI();
+            }
+
+            // Tycoon Pad Collision & Purchases
+            if (player.padCooldown > 0) player.padCooldown -= dt;
+            tycoonPads.forEach(pad => {
+                if (pad.floatOrb && pad.purchased) {
+                    pad.floatOrb.rotation.y += dt * 2.2;
+                }
+                if (pad.purchased) return;
+                if (pad.requires) {
+                    const req = tycoonPads.find(p => p.id === pad.requires);
+                    if (req && !req.purchased) {
+                        pad.padMesh.visible = false;
+                        return;
+                    }
+                }
+                pad.padMesh.visible = true;
+
+                // Check XZ overlap & matching floor height
+                if (
+                    Math.abs(player.x - pad.x) < pad.w / 2 + 1.0 &&
+                    Math.abs(player.z - pad.z) < pad.d / 2 + 1.0 &&
+                    Math.abs(player.y - pad.y) < 3.0
+                ) {
+                    if (state.infiniteCash || state.cash >= pad.cost) {
+                        if (!state.infiniteCash) state.cash -= pad.cost;
+                        playSound('buy');
+
+                        if (pad.category === 'Rebirth') {
+                            state.rebirths += 1;
+                            state.cash = 250;
+                            floor2Group.visible = false;
+                            wallsGroup.visible = false;
+                            resourceCubes.forEach(c => scene.remove(c.mesh));
+                            resourceCubes = [];
+                            buildTycoonPads();
+                            selectElement(player.elementId, false);
+                            updateCashUI();
+                            updateTycoonProgressUI();
+                            showToast(`✨ REBIRTH #${state.rebirths}! Permanent +50% Cash & Damage Multiplier!`, 'owner');
+                            return;
+                        }
+
+                        pad.purchased = true;
+                        pad.padMesh.visible = false;
+                        if (pad.structGroup) pad.structGroup.visible = true;
+                        updateCashUI();
+                        updateTycoonProgressUI();
+                        spawnBurst3D(pad.x, pad.y + 2, pad.z, el.hex, 22);
+
+                        if (pad.category === 'PowerPad') {
+                            const unlocked = el.powers[pad.powerSlot];
+                            player.unlockedPowerIds.add(unlocked.id);
+                            player.equippedPowers[pad.powerSlot] = unlocked;
+                            player.selectedSlot = pad.powerSlot;
+                            updateHotbarUI();
+                            renderArsenalList();
+                            showToast(`Unlocked ${unlocked.icon} ${unlocked.name} (Slot ${pad.powerSlot + 1})!`, 'info');
+                        } else if (pad.category === 'Defense') {
+                            wallsGroup.visible = true;
+                            showToast('🛡️ Base Walls & Elemental Laser Door Built!', 'info');
+                        } else if (pad.category === 'Floor2') {
+                            floor2Group.visible = true;
+                            showToast('🏗️ 2ND FLOOR & GLOWING STAIRCASE UNLOCKED!', 'owner');
+                        } else if (pad.category === 'PetPad') {
+                            state.hasPet = true;
+                            petGroup.visible = true;
+                            document.getElementById('petStatusText').textContent = el.petName;
+                            document.getElementById('petStatusText').className = 'text-amber-300 font-bold';
+                            showToast(`🐾 ${el.petName} Unlocked! (+50% Cash & Auto-Attacks)`, 'owner');
+                        } else if (pad.category === 'BodyPad') {
+                            state.hasBodyUnlock = true;
+                            updateTransformUI();
+                            toggleElementalForm();
+                        }
+                    } else if (player.padCooldown <= 0) {
+                        player.padCooldown = 1.2;
+                        showToast(`Need $${pad.cost.toLocaleString()} for ${pad.name}`, 'warn');
+                    }
+                }
+            });
+
+            // Droppers -> Spawn 3D Elemental Resource Cubes
+            const petBonus = state.hasPet ? 1.5 : 1.0;
+            const rebirthBonus = 1 + state.rebirths * 0.5;
+            tycoonPads.forEach(pad => {
+                if (pad.purchased && pad.category === 'Dropper') {
+                    pad.dropTimer += dt;
+                    if (pad.dropTimer >= pad.dropRate) {
+                        pad.dropTimer = 0;
+                        const cubeMesh = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.3, 1.3, 1.3),
+                            new THREE.MeshStandardMaterial({ color: el.hex, emissive: el.hex, emissiveIntensity: 0.75 })
+                        );
+                        cubeMesh.position.set(-38 + (Math.random() - 0.5) * 1.6, pad.isSky ? FLOOR2_Y + 2 : 3.2, pad.z);
+                        cubeMesh.castShadow = true;
+                        scene.add(cubeMesh);
+
+                        resourceCubes.push({
+                            mesh: cubeMesh,
+                            y: cubeMesh.position.y,
+                            z: cubeMesh.position.z,
+                            value: Math.round(pad.orbValue * petBonus * rebirthBonus),
+                            upgradedBy: {}
+                        });
+                    }
+                }
+            });
+
+            // Move 3D Cubes along Conveyor Belt & Upgraders
+            for (let i = resourceCubes.length - 1; i >= 0; i--) {
+                const c = resourceCubes[i];
+                if (c.y > 1.95) {
+                    c.y = Math.max(1.95, c.y - 18 * dt);
+                }
+                c.z += 9.5 * dt;
+                c.mesh.position.set(c.mesh.position.x, c.y, c.z);
+                c.mesh.rotation.y += dt * 2;
+
+                tycoonPads.forEach(pad => {
+                    if (pad.purchased && pad.category === 'Upgrader' && !c.upgradedBy[pad.id]) {
+                        if (Math.abs(c.z - pad.gateZ) < 0.8) {
+                            c.upgradedBy[pad.id] = true;
+                            c.value *= pad.multiplier;
+                            c.mesh.scale.multiplyScalar(1.22);
+                            c.mesh.material.color.setHex(el.secHex);
+                            c.mesh.material.emissive.setHex(el.secHex);
+                        }
+                    }
+                });
+
+                if (c.z >= 21.5) {
+                    if (!state.infiniteCash) {
+                        state.cash += c.value;
+                        updateCashUI();
+                    }
+                    playSound('cash');
+                    scene.remove(c.mesh);
+                    resourceCubes.splice(i, 1);
+                }
+            }
+
+            // Update 3D Projectiles
+            for (let i = projectiles3D.length - 1; i >= 0; i--) {
+                const p = projectiles3D[i];
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.life -= dt;
+
+                let hit = false;
+                for (let j = enemies3D.length - 1; j >= 0; j--) {
+                    const en = enemies3D[j];
+                    if (Math.hypot(p.mesh.position.x - en.x, p.mesh.position.z - en.z) < p.radius + en.radius) {
+                        hit = true;
+                        damageEnemy3D(en, p.damage, p.color, {
+                            stun: p.stun,
+                            chain: p.chain,
+                            knockbackFrom: p.knockback ? { x: p.mesh.position.x - p.vx * 0.05, z: p.mesh.position.z - p.vz * 0.05, force: p.knockback } : null
+                        });
+                        if (p.splash > 0) {
+                            [...enemies3D].forEach(other => {
+                                if (other !== en && Math.hypot(p.mesh.position.x - other.x, p.mesh.position.z - other.z) <= p.splash) {
+                                    damageEnemy3D(other, Math.round(p.damage * 0.5), p.color, {});
+                                }
+                            });
+                            spawnShockwave3D(p.mesh.position.x, 1.2, p.mesh.position.z, p.splash, p.hex);
+                        }
+                        p.pierce--;
+                        if (p.pierce <= 0) break;
+                    }
+                }
+
+                if (p.life <= 0 || (hit && p.pierce <= 0)) {
+                    scene.remove(p.mesh);
+                    projectiles3D.splice(i, 1);
+                }
+            }
+
+            // Arena Wave Spawner
+            state.waveTimer += dt;
+            if (enemies3D.length < 4 && state.waveTimer > 4.5) {
+                state.waveTimer = 0;
+                const rx = 25 + Math.random() * 52;
+                const rz = -26 + Math.random() * 52;
+                const r = Math.random();
+                spawnEnemy3D(r < 0.5 ? 'knight' : (r < 0.85 ? 'golem' : 'boss'), rx, rz);
+            }
+
+            // Update 3D Enemies AI
+            enemies3D.forEach(en => {
+                if (en.stunTimer > 0) {
+                    en.stunTimer -= dt;
+                    return;
+                }
+                const dist = Math.hypot(player.x - en.x, player.z - en.z);
+                if (player.x > 10 && dist > en.radius + player.radius) {
+                    const ang = Math.atan2(player.x - en.x, player.z - en.z);
+                    en.x += Math.sin(ang) * en.speed * dt;
+                    en.z += Math.cos(ang) * en.speed * dt;
+                    en.group.rotation.y = ang;
+                }
+                en.x = Math.max(14, Math.min(84, en.x));
+                en.z = Math.max(-34, Math.min(34, en.z));
+                en.group.position.set(en.x, 1.0, en.z);
+
+                if (en.attackCd > 0) en.attackCd -= dt;
+                if (dist <= en.radius + player.radius + 0.8 && en.attackCd <= 0) {
+                    en.attackCd = 1.0;
+                    if (!state.godMode) {
+                        player.hp = Math.max(0, player.hp - en.damage);
+                        state.screenShake = 0.4;
+                        updateHealthUI();
+                        if (player.hp <= 0) {
+                            player.hp = player.maxHp;
+                            player.x = -24; player.y = 0.8; player.z = 8;
+                            updateHealthUI();
+                            showToast('Respawned at your 3D Tycoon Base!', 'warn');
+                        }
+                    }
+                }
+            });
+
+            // Decay 3D Shockwaves & Particles
+            for (let i = shockwaves3D.length - 1; i >= 0; i--) {
+                const sw = shockwaves3D[i];
+                sw.life -= dt;
+                const prog = 1 - sw.life / sw.maxLife;
+                const s = 1 + prog * sw.maxRadius;
+                sw.mesh.scale.set(s, s, 1);
+                sw.mesh.material.opacity = Math.max(0, sw.life / sw.maxLife);
+                if (sw.life <= 0) {
+                    scene.remove(sw.mesh);
+                    shockwaves3D.splice(i, 1);
+                }
+            }
+
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const pt = particles3D[i];
+                pt.mesh.position.x += pt.vx * dt;
+                pt.mesh.position.y += pt.vy * dt;
+                pt.mesh.position.z += pt.vz * dt;
+                pt.vy -= 22 * dt;
+                pt.life -= dt;
+                pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.6));
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    particles3D.splice(i, 1);
+                }
+            }
+
+            updateProjectedLabels();
+        }
+
+        // =========================================================================
+        // 15. BOOTSTRAP
+        // =========================================================================
+        let lastTime = 0;
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = function () {
+            buildTycoonPads();
+            initAvatarCustomizerUI();
+            selectElement('fire', false);
+            renderElementModal();
+            populateAdminMenus();
+            initArena3D();
+            updateCashUI();
+            updateHealthUI();
+            updateTycoonProgressUI();
+            updateHotbarUI();
+            updateTransformUI();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
